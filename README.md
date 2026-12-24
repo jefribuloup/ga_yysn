@@ -8,7 +8,7 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 - Subfolder per unit di setiap akun
 - Nama file sesuai isian (`16712` menjadi `16712.jpg`); nama ganda dalam satu unit ditolak
 - Foto disalin ke semua akun aktif (utama dan backup)
-- Login per jabatan (jabatan unik + kata sandi); menu burger berisi Beranda, Panduan, Keluar
+- Login dengan username + kata sandi (dibuat admin); menu burger berisi Beranda, Panduan, Keluar
 - Halaman admin `/admin`: kelola pengguna, hubungkan akun, atur ID folder, riwayat unggahan
 - Navigasi admin tanpa reload dengan preloader di bawah navbar
 - Database: Google Spreadsheet (token akun terenkripsi)
@@ -55,7 +55,7 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 
 ## Pengguna
 
-Di `/admin` > **Pengguna**, buat satu akun untuk tiap jabatan. Login memakai **jabatan** dan kata sandi. Saat pejabat berganti, cukup ubah **nama**; sebaiknya ganti juga kata sandinya. Pilih unit `Semua unit` bila orang itu boleh memilih unit sendiri. Jangan mengetik kata sandi langsung di spreadsheet, karena yang disimpan adalah hasil *hash*.
+Di `/admin` > **Pengguna**, buat satu akun untuk tiap jabatan, misalnya username `bsmaset123` (kosong = dibuat otomatis). Saat pejabat berganti, username tetap dan cukup ubah **nama**; sebaiknya ganti juga kata sandinya. Pilih unit `Semua unit` bila orang itu boleh memilih unit sendiri. Jangan mengetik kata sandi langsung di spreadsheet, karena yang disimpan adalah hasil *hash*.
 
 ## Catatan Keamanan
 
