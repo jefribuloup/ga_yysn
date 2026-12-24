@@ -252,7 +252,7 @@ def masuk():
         except Exception:
             logging.exception("Login gagal")
             flash("Login belum bisa dipakai. Hubungi admin.")
-    return render_template("masuk.html")
+    return render_template("masuk.html", jabatan=request.form.get("jabatan", ""))
 
 
 @app.route("/logout", methods=["POST"])
@@ -387,7 +387,7 @@ def admin():
         akun = baca_akun(db)
     except Exception as e:
         logging.exception("Admin: database gagal")
-        flash(f"Database gagal dibaca: {e}")
+        flash(f"Database gagal dibaca: {e}", "error")
     return render_template("admin.html", akun=akun)
 
 
@@ -401,7 +401,7 @@ def riwayat():
         data = baca(siapkan_db(), "unggahan")[-20:][::-1]
     except Exception as e:
         logging.exception("Riwayat: database gagal")
-        flash(f"Database gagal dibaca: {e}")
+        flash(f"Database gagal dibaca: {e}", "error")
     return render_template("riwayat.html", riwayat=data)
 
 
@@ -440,7 +440,7 @@ def ubah_akun(id):
         flash("Tersimpan.")
     except (RuntimeError, ValueError) as e:
         logging.exception("Admin: ubah akun gagal")
-        flash(f"Gagal: {e}")
+        flash(f"Gagal: {e}", "error")
     return redirect(url_for("admin"))
 
 
@@ -489,7 +489,7 @@ def callback():
         flash(f"Akun {email} terhubung.")
     except Exception as e:
         logging.exception("Callback OAuth gagal")
-        flash(f"Gagal menghubungkan akun: {e}")
+        flash(f"Gagal menghubungkan akun: {e}", "error")
     return redirect(url_for("admin"))
 
 
@@ -533,7 +533,7 @@ def pengguna():
             return redirect(url_for("pengguna"))
     except (RuntimeError, ValueError) as e:
         logging.exception("Admin: pengguna gagal")
-        flash(f"Gagal: {e}")
+        flash(f"Gagal: {e}", "error")
         if request.method == "POST":
             return redirect(url_for("pengguna"))
     return render_template("pengguna.html", daftar=daftar, pilihan=UNIT + [SEMUA])
