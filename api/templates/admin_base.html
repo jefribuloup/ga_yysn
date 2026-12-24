@@ -1,32 +1,29 @@
-{% extends "base.html" %}
-{% block title %}Admin{% endblock %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin | Aplikasi Aset</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css', v=1) }}">
+</head>
+<body>
 {% block nav %}
-<style>
-  body { justify-content:flex-start; }
-  .nav-admin { position:sticky; top:0; z-index:5; justify-content:flex-start; flex-wrap:wrap; background:var(--bg); padding:10px 0 0; }
-  .nav-admin a { padding:8px 4px; text-decoration:none; border-bottom:3px solid transparent; }
-  .nav-admin a[aria-current="page"] { border-color:var(--accent); font-weight:600; }
-  label input[type="checkbox"] { width:auto; min-height:0; margin-right:8px; }
-  .galat { color:#c0392b; font-weight:600; }
-  [aria-invalid="true"] { border-color:#c0392b; }
-  .muat { flex-basis:100%; height:3px; overflow:hidden; background:var(--line); visibility:hidden; }
-  .muat::after { content:""; display:block; width:40%; height:100%; background:var(--accent); animation:geser 1s ease-in-out infinite; }
-  .sibuk .muat { visibility:visible; }
-  .sibuk #konten { opacity:.55; pointer-events:none; }
-  @keyframes geser { from { transform:translateX(-100%); } to { transform:translateX(250%); } }
-  @media (prefers-reduced-motion:reduce) { .muat::after { animation:none; width:100%; } }
-</style>
-<nav class="nav-admin">
-  <a data-nav href="{{ url_for('admin') }}" {% if request.path == url_for('admin') %}aria-current="page"{% endif %}>Akun Drive</a>
-  <a data-nav href="{{ url_for('pengguna') }}" {% if request.path == url_for('pengguna') %}aria-current="page"{% endif %}>Pengguna</a>
-  <a data-nav href="{{ url_for('riwayat') }}" {% if request.path == url_for('riwayat') %}aria-current="page"{% endif %}>Riwayat</a>
-  <a href="{{ url_for('index') }}">Ambil foto</a>
+<header class="nav-admin">
+  <div class="judul">Aplikasi Aset · Admin</div>
+  <nav class="tab">
+    <a data-nav href="{{ url_for('admin') }}" {% if request.path == url_for('admin') %}aria-current="page"{% endif %}>Akun Drive</a>
+    <a data-nav href="{{ url_for('pengguna') }}" {% if request.path == url_for('pengguna') %}aria-current="page"{% endif %}>Pengguna</a>
+    <a data-nav href="{{ url_for('riwayat') }}" {% if request.path == url_for('riwayat') %}aria-current="page"{% endif %}>Riwayat</a>
+    <a href="{{ url_for('index') }}">Ambil foto</a>
+  </nav>
   <div class="muat" role="progressbar" aria-label="Memuat halaman"></div>
-</nav>
+</header>
 {% endblock %}
+<main>
 {% block isi %}
 <div id="konten" aria-live="polite">{% block konten %}{% endblock %}</div>
 {% endblock %}
+</main>
 {% block skrip %}
 <script>
 let sibuk = false;
@@ -117,3 +114,5 @@ window.addEventListener('popstate', () => {
 });
 </script>
 {% endblock %}
+</body>
+</html>
