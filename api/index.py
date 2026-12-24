@@ -16,6 +16,7 @@ from flask import Flask, abort, flash, jsonify, redirect, render_template, reque
 from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2.credentials import Credentials
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
 
 GOOGLE_CLIENT_ID     = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
@@ -29,7 +30,8 @@ SCOPE = "https://www.googleapis.com/auth/drive"
 DRIVE = "https://www.googleapis.com/drive/v3"
 TAB = {
     "akun": ["id", "email", "token", "folder_id", "peran", "aktif"],
-    "unggahan": ["waktu", "unit", "file", "hasil"],
+    "unggahan": ["waktu", "unit", "file", "hasil", "pengguna"],
+    "pengguna": ["username", "sandi", "nama", "jabatan", "unit", "aktif"],
 }
 
 UNIT = [
@@ -46,6 +48,7 @@ UNIT = [
     "Masjid Agung 45",
 ]
 
+SEMUA = "Semua unit"
 MAX_BYTES = 4 * 1024 * 1024
 WITA = timezone(timedelta(hours=8))
 
@@ -114,13 +117,27 @@ def baca_akun(s) -> list:
     return [dict(zip(TAB["akun"], r)) for r in baca(s, "akun") if r[0]]
 
 
-def tulis_akun(s, akun: list):
-    lama = len(baca(s, "akun"))
-    rows = [[a[k] for k in TAB["akun"]] for a in akun]
-    rows += [[""] * len(TAB["akun"])] * max(0, lama - len(rows))   # kosongkan sisa baris
+def tulis(s, tab: str, data: list):
+    kolom = TAB[tab]
+    lama = len(baca(s, tab))
+    rows = [[d[k] for k in kolom] for d in data]
+    rows += [[""] * len(kolom)] * max(0, lama - len(rows))   # kosongkan sisa baris
     if rows:
-        cek(s.put(sheet_url("/values/akun!A2"), params={"valueInputOption": "RAW"},
+        cek(s.put(sheet_url(f"/values/{tab}!A2"), params={"valueInputOption": "RAW"},
                   json={"values": rows}, timeout=30), "Sheets tulis")
+
+
+def tulis_akun(s, akun: list):
+    tulis(s, "akun", akun)
+
+
+def baca_pengguna(s) -> list:
+    return [dict(zip(TAB["pengguna"], r)) for r in baca(s, "pengguna") if r[0]]
+
+
+def cari_pengguna(s, username: str):
+    """Return pengguna aktif, atau None."""
+    return next((u for u in baca_pengguna(s) if u["username"] == username and u["aktif"] == "1"), None)
 
 
 def catat(s, row: list):
@@ -184,9 +201,52 @@ def gagal(pesan: str, kode: int):
     return jsonify({"success": False, "error": pesan}), kode
 
 
+def wajib_login(fn):
+    @wraps(fn)
+    def bungkus(*a, **k):
+        if not session.get("user"):
+            return redirect(url_for("masuk"))
+        return fn(*a, **k)
+    return bungkus
+
+
 @app.route("/")
+@wajib_login
 def index():
-    return render_template("foto.html", units=UNIT)
+    u = session["user"]
+    return render_template("foto.html", units=UNIT if u["unit"] == SEMUA else [u["unit"]])
+
+
+@app.route("/panduan")
+@wajib_login
+def panduan():
+    return render_template("panduan.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def masuk():
+    if request.method == "POST":
+        nama = request.form.get("username", "").strip().lower()
+        try:
+            if not (SPREADSHEET_ID and SECRET_KEY):
+                raise RuntimeError("SPREADSHEET_ID atau SECRET_KEY belum diatur.")
+            u = cari_pengguna(siapkan_db(), nama)
+            if u and check_password_hash(u["sandi"], request.form.get("password", "")):
+                session.clear()
+                session.permanent = True
+                session["user"] = {k: u[k] for k in ("username", "nama", "jabatan", "unit")}
+                return redirect(url_for("index"))
+            flash("Username atau kata sandi salah.")
+        except Exception:
+            logging.exception("Login gagal")
+            flash("Login belum bisa dipakai. Hubungi admin.")
+    return render_template("masuk.html")
+
+
+@app.route("/logout", methods=["POST"])
+def keluar():
+    session.clear()
+    return redirect(url_for("masuk"))
 
 
 @app.route("/upload", methods=["POST"])
@@ -201,7 +261,10 @@ def upload():
         return gagal("File harus berupa JPEG.", 422)
     if len(data) > MAX_BYTES:
         return gagal("Ukuran foto maksimal 4 MB.", 422)
-    unit = request.form.get("unit", "")
+    login = session.get("user")
+    if not login:
+        return gagal("Sesi habis. Silakan login lagi.", 401)
+    unit = request.form.get("unit", "") if login["unit"] == SEMUA else login["unit"]
     if unit not in UNIT:
         return gagal("Pilih unit terlebih dahulu.", 422)
 
@@ -211,7 +274,11 @@ def upload():
     waktu = datetime.now(WITA)
     nama_file = f"{nama}.jpg"
     try:
-        db = siapkan_db() if SPREADSHEET_ID else None
+        db = siapkan_db()
+        u = cari_pengguna(db, login["username"])
+        if not u or u["unit"] != login["unit"]:
+            session.clear()
+            return gagal("Akun berubah atau dinonaktifkan. Login lagi.", 401)
         tujuan = daftar_tujuan(db)
     except Exception:
         logging.exception("Database gagal dibaca")
@@ -240,7 +307,7 @@ def upload():
 
     if db:
         try:
-            catat(db, [f"{waktu:%Y-%m-%d %H:%M:%S}", unit, nama_file, "; ".join(hasil)])
+            catat(db, [f"{waktu:%Y-%m-%d %H:%M:%S}", unit, nama_file, "; ".join(hasil), login["username"]])
         except Exception:
             logging.exception("Gagal mencatat riwayat")
 
@@ -262,7 +329,7 @@ def pasang_csrf():
 
 @app.before_request
 def cek_csrf():
-    if request.method == "POST" and request.path != "/upload":
+    if request.method == "POST":
         if not hmac.compare_digest(request.form.get("csrf", "").encode(), session.get("csrf", "x").encode()):
             abort(400)
 
@@ -412,6 +479,54 @@ def callback():
         logging.exception("Callback OAuth gagal")
         flash(f"Gagal menghubungkan akun: {e}")
     return redirect(url_for("admin"))
+
+
+@app.route("/admin/pengguna", methods=["GET", "POST"])
+@wajib_admin
+def pengguna():
+    daftar = []
+    try:
+        db = siapkan_db()
+        daftar = baca_pengguna(db)
+        if request.method == "POST":
+            f = request.form
+            aksi = f.get("aksi")
+            username = f.get("username", "").strip().lower()
+            u = next((x for x in daftar if x["username"] == username), None)
+            if aksi == "tambah":
+                if not re.fullmatch(r"[a-z0-9._-]{3,30}", username):
+                    raise ValueError("Username 3-30 karakter: huruf kecil, angka, titik, - atau _.")
+                if u:
+                    raise ValueError("Username sudah dipakai.")
+                u = {"username": username, "sandi": "", "aktif": "1"}
+            elif not u:
+                raise ValueError("Pengguna tidak ditemukan.")
+
+            if aksi in ("tambah", "simpan"):
+                nama, jabatan, unit = (f.get(k, "").strip() for k in ("nama", "jabatan", "unit"))
+                sandi_baru = f.get("password", "")
+                if not nama or not jabatan or unit not in UNIT + [SEMUA]:
+                    raise ValueError("Nama, jabatan, dan unit wajib diisi.")
+                if (aksi == "tambah" or sandi_baru) and len(sandi_baru) < 8:
+                    raise ValueError("Kata sandi minimal 8 karakter.")
+                u.update(nama=nama[:80], jabatan=jabatan[:80], unit=unit)
+                if sandi_baru:
+                    u["sandi"] = generate_password_hash(sandi_baru, method="pbkdf2:sha256")
+                if aksi == "tambah":
+                    daftar.append(u)
+            elif aksi == "aktif":
+                u["aktif"] = "0" if u["aktif"] == "1" else "1"
+            elif aksi == "hapus":
+                daftar.remove(u)
+            tulis(db, "pengguna", daftar)
+            flash("Tersimpan.")
+            return redirect(url_for("pengguna"))
+    except (RuntimeError, ValueError) as e:
+        logging.exception("Admin: pengguna gagal")
+        flash(f"Gagal: {e}")
+        if request.method == "POST":
+            return redirect(url_for("pengguna"))
+    return render_template("pengguna.html", daftar=daftar, pilihan=UNIT + [SEMUA])
 
 
 if __name__ == "__main__":
