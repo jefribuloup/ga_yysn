@@ -1,22 +1,36 @@
-import io
+import base64
+import hashlib
+import hmac
 import json
-import html
 import logging
 import os
 import re
+import secrets
 from datetime import datetime, timedelta, timezone
+from functools import wraps
+from urllib.parse import urlencode
 
-from flask import Flask, request, jsonify
+import requests
+from cryptography.fernet import Fernet
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2.credentials import Credentials
-
-app = Flask(__name__)
-logging.basicConfig(level=logging.INFO)
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 GOOGLE_CLIENT_ID     = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
-GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "")
+GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "")   # pemilik spreadsheet
 DRIVE_FOLDER_ID      = os.environ.get("DRIVE_FOLDER_ID", "")
+SPREADSHEET_ID       = os.environ.get("SPREADSHEET_ID", "")
+ADMIN_PASSWORD       = os.environ.get("ADMIN_PASSWORD", "")
+SECRET_KEY           = os.environ.get("SECRET_KEY", "")
+
+SCOPE = "https://www.googleapis.com/auth/drive"
+DRIVE = "https://www.googleapis.com/drive/v3"
+TAB = {
+    "akun": ["id", "email", "token", "folder_id", "peran", "aktif"],
+    "unggahan": ["waktu", "unit", "file", "hasil"],
+}
 
 UNIT = [
     "Universitas Bosowa",
@@ -32,229 +46,135 @@ UNIT = [
     "Masjid Agung 45",
 ]
 
-MAX_BYTES = 4 * 1024 * 1024          # batas body request Vercel ~4,5 MB
-app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES + 64 * 1024
+MAX_BYTES = 4 * 1024 * 1024
 WITA = timezone(timedelta(hours=8))
 
+app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+app.secret_key = SECRET_KEY or secrets.token_hex(32)
+app.config.update(
+    MAX_CONTENT_LENGTH=MAX_BYTES + 64 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")),
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+)
+logging.basicConfig(level=logging.INFO)
 
-def drive_session():
+
+# ── Google ────────────────────────────────────────────────────────────────────
+def sesi(refresh_token: str):
     creds = Credentials(
-        token=None,
-        refresh_token=GOOGLE_REFRESH_TOKEN,
-        client_id=GOOGLE_CLIENT_ID,
-        client_secret=GOOGLE_CLIENT_SECRET,
-        token_uri="https://oauth2.googleapis.com/token",
-        scopes=["https://www.googleapis.com/auth/drive"],
+        token=None, refresh_token=refresh_token,
+        client_id=GOOGLE_CLIENT_ID, client_secret=GOOGLE_CLIENT_SECRET,
+        token_uri="https://oauth2.googleapis.com/token", scopes=[SCOPE],
     )
     creds.refresh(Request())
     return AuthorizedSession(creds)
 
 
-def folder_unit(sess, unit: str) -> str:
-    """Return ID subfolder unit, buat bila belum ada."""
-    api = "https://www.googleapis.com/drive/v3/files"
-    induk = DRIVE_FOLDER_ID or "root"
+def cek(r, label: str):
+    if not r.ok:
+        raise RuntimeError(f"{label} {r.status_code}: {r.text[:400]}")
+    return r.json()
+
+
+def sandi() -> Fernet:
+    if not SECRET_KEY:
+        raise RuntimeError("SECRET_KEY belum diatur.")
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(SECRET_KEY.encode()).digest()))
+
+
+# ── Database spreadsheet ──────────────────────────────────────────────────────
+def sheet_url(ekor: str = "") -> str:
+    return f"https://sheets.googleapis.com/v4/spreadsheets/{SPREADSHEET_ID}{ekor}"
+
+
+def siapkan_db():
+    """Buka sesi Sheets dan buat tab beserta header bila belum ada."""
+    s = sesi(GOOGLE_REFRESH_TOKEN)
+    info = cek(s.get(sheet_url(), params={"fields": "sheets.properties.title"}, timeout=30), "Sheets")
+    ada = {x["properties"]["title"] for x in info.get("sheets", [])}
+    for nama, header in TAB.items():
+        if nama not in ada:
+            cek(s.post(sheet_url(":batchUpdate"), json={"requests": [
+                {"addSheet": {"properties": {"title": nama}}}]}, timeout=30), "Sheets tambah tab")
+            cek(s.put(sheet_url(f"/values/{nama}!A1"), params={"valueInputOption": "RAW"},
+                      json={"values": [header]}, timeout=30), "Sheets header")
+    return s
+
+
+def baca(s, tab: str) -> list:
+    data = cek(s.get(sheet_url(f"/values/{tab}!A2:F"), timeout=30), "Sheets baca")
+    n = len(TAB[tab])
+    return [(r + [""] * n)[:n] for r in data.get("values", [])]
+
+
+def baca_akun(s) -> list:
+    return [dict(zip(TAB["akun"], r)) for r in baca(s, "akun") if r[0]]
+
+
+def tulis_akun(s, akun: list):
+    lama = len(baca(s, "akun"))
+    rows = [[a[k] for k in TAB["akun"]] for a in akun]
+    rows += [[""] * len(TAB["akun"])] * max(0, lama - len(rows))   # kosongkan sisa baris
+    if rows:
+        cek(s.put(sheet_url("/values/akun!A2"), params={"valueInputOption": "RAW"},
+                  json={"values": rows}, timeout=30), "Sheets tulis")
+
+
+def catat(s, row: list):
+    cek(s.post(sheet_url("/values/unggahan!A1:append"), params={"valueInputOption": "RAW"},
+               json={"values": [row]}, timeout=30), "Sheets catat")
+
+
+# ── Drive ─────────────────────────────────────────────────────────────────────
+def folder_unit(s, induk: str, unit: str) -> str:
     q = (f"name = '{unit}' and '{induk}' in parents and trashed = false "
          "and mimeType = 'application/vnd.google-apps.folder'")
-    r = sess.get(api, params={"q": q, "fields": "files(id)", "supportsAllDrives": "true",
-                              "includeItemsFromAllDrives": "true"}, timeout=30)
-    if not r.ok:
-        raise RuntimeError(f"Drive cari folder {r.status_code}: {r.text[:400]}")
-    ada = r.json().get("files")
-    if ada:
-        return ada[0]["id"]
-    r = sess.post(api + "?supportsAllDrives=true", json={
-        "name": unit, "parents": [induk], "mimeType": "application/vnd.google-apps.folder"}, timeout=30)
-    if not r.ok:
-        raise RuntimeError(f"Drive buat folder {r.status_code}: {r.text[:400]}")
-    return r.json()["id"]
+    data = cek(s.get(f"{DRIVE}/files", params={
+        "q": q, "fields": "files(id)", "supportsAllDrives": "true",
+        "includeItemsFromAllDrives": "true"}, timeout=30), "Drive cari folder")
+    if data.get("files"):
+        return data["files"][0]["id"]
+    return cek(s.post(f"{DRIVE}/files?supportsAllDrives=true", json={
+        "name": unit, "parents": [induk],
+        "mimeType": "application/vnd.google-apps.folder"}, timeout=30), "Drive buat folder")["id"]
 
 
-def upload_to_drive(filename: str, data: bytes, unit: str) -> str:
-    """Unggah JPEG ke subfolder unit di Drive. File tetap privat."""
-    sess = drive_session()
-    meta = {"name": filename, "mimeType": "image/jpeg", "parents": [folder_unit(sess, unit)]}
-
-    boundary = "foto_boundary_7f3a9c"
+def unggah(token: str, induk: str, nama_file: str, data: bytes, unit: str):
+    s = sesi(token)
+    meta = {"name": nama_file, "mimeType": "image/jpeg",
+            "parents": [folder_unit(s, induk or "root", unit)]}
+    batas = "foto_boundary_7f3a9c"
     body = (
-        f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
-        f"{json.dumps(meta)}\r\n--{boundary}\r\nContent-Type: image/jpeg\r\n\r\n"
-    ).encode("utf-8") + data + f"\r\n--{boundary}--".encode("utf-8")
-
-    r = sess.post(
-        "https://www.googleapis.com/upload/drive/v3/files"
-        "?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true",
-        data=body,
-        headers={"Content-Type": f"multipart/related; boundary={boundary}"},
-        timeout=60,
-    )
-    if not r.ok:
-        raise RuntimeError(f"Drive {r.status_code}: {r.text[:400]}")
-    return r.json()["webViewLink"]
+        f"--{batas}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+        f"{json.dumps(meta)}\r\n--{batas}\r\nContent-Type: image/jpeg\r\n\r\n"
+    ).encode() + data + f"\r\n--{batas}--".encode()
+    cek(s.post("https://www.googleapis.com/upload/drive/v3/files"
+               "?uploadType=multipart&fields=id&supportsAllDrives=true",
+               data=body, headers={"Content-Type": f"multipart/related; boundary={batas}"},
+               timeout=60), "Drive unggah")
 
 
+def daftar_tujuan(s):
+    """Akun aktif dari spreadsheet (utama dulu); jika kosong, pakai akun dari env."""
+    akun = [a for a in baca_akun(s) if a["aktif"] == "1"] if s else []
+    akun.sort(key=lambda a: a["peran"] != "utama")
+    if not akun:
+        return [("akun env", lambda: GOOGLE_REFRESH_TOKEN, DRIVE_FOLDER_ID)]
+    return [(a["email"], lambda t=a["token"]: sandi().decrypt(t.encode()).decode(), a["folder_id"])
+            for a in akun]
+
+
+# ── Halaman foto ──────────────────────────────────────────────────────────────
 def gagal(pesan: str, kode: int):
     return jsonify({"success": False, "error": pesan}), kode
 
 
-HTML = r"""<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Foto ke Drive</title>
-<style>
-  :root { color-scheme: light dark; --bg:#eef1f4; --card:#fff; --fg:#14202b; --line:#c4ced7; --accent:#0b6e5f; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#10181f; --card:#18232c; --fg:#e8eef3; --line:#33424f; --accent:#178a76; } }
-  * { box-sizing:border-box; }
-  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif;
-    display:flex; align-items:center; justify-content:center;
-    padding:max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
-  main { width:100%; max-width:480px; }
-  h1 { font-size:clamp(19px, 2.5vw, 26px); line-height:1.25; margin:0 0 16px; }
-  .isi { display:grid; gap:12px; }
-  .layar { width:100%; aspect-ratio:3/4; max-height:54dvh; background:#000; border-radius:14px; overflow:hidden; }
-  .layar video, .layar img { width:100%; height:100%; object-fit:contain; display:block; }
-  [hidden] { display:none !important; }
-  .panel { display:flex; flex-direction:column; gap:10px; min-width:0; }
-  select, input, button { font:inherit; width:100%; min-height:48px; padding:10px 14px; border-radius:10px; border:1.5px solid var(--line); background:var(--card); color:inherit; }
-  button { cursor:pointer; }
-  button.utama { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-  button:disabled { opacity:.5; cursor:default; }
-  select:focus-visible, input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-  #status { min-height:1.5em; overflow-wrap:anywhere; }
-  /* Tablet */
-  @media (min-width:600px) {
-    main { max-width:640px; }
-    .layar { aspect-ratio:4/3; }
-  }
-  /* Laptop, desktop, dan layar mendatar */
-  @media (min-width:900px), (orientation:landscape) and (min-width:600px) {
-    main { max-width:1080px; }
-    .isi { grid-template-columns:minmax(0, 1fr) clamp(220px, 28vw, 320px); gap:20px; align-items:start; }
-    .layar { aspect-ratio:4/3; max-height:calc(100dvh - 100px); }
-  }
-</style>
-</head>
-<body>
-<main>
-<h1>Ambil foto, simpan ke Google Drive</h1>
-<div class="isi">
-<div class="layar">
-  <video id="video" autoplay playsinline muted></video>
-  <img id="hasil" alt="Hasil foto" hidden>
-</div>
-
-<div class="panel">
-<button id="ambil" class="utama" disabled>Ambil foto</button>
-<button id="balik">Ganti kamera</button>
-<button id="ulang" hidden>Foto ulang</button>
-<select id="unit" aria-label="Unit" required>
-  <option value="">-- Pilih unit --</option>__OPSI_UNIT__
-</select>
-<input id="nama" type="text" placeholder="Nama file (opsional)" maxlength="60">
-<button id="simpan" class="utama" disabled>Simpan ke Drive</button>
-<div id="status" role="status"></div>
-</div>
-</div>
-</main>
-
-<script>
-const $ = id => document.getElementById(id);
-const video = $('video'), hasil = $('hasil'), status = $('status');
-let stream = null, arah = 'environment', foto = null;
-
-function matikanKamera() {
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = null;
-}
-
-async function nyalakanKamera() {
-  matikanKamera();
-  $('ambil').disabled = true;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: arah, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
-    video.srcObject = stream;
-  } catch (e) {
-    status.textContent = 'Kamera tidak bisa dibuka. Izinkan akses kamera lalu muat ulang halaman.';
-  }
-}
-video.onloadedmetadata = () => { $('ambil').disabled = false; };
-
-// Perkecil ke maks. 1920 px dan jadikan JPEG agar di bawah batas Vercel
-function keJpeg(sumber, w, h) {
-  const skala = Math.min(1, 1920 / Math.max(w, h));
-  const c = document.createElement('canvas');
-  c.width = Math.round(w * skala); c.height = Math.round(h * skala);
-  c.getContext('2d').drawImage(sumber, 0, 0, c.width, c.height);
-  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
-}
-
-function tampilkan(blob) {
-  foto = blob;
-  URL.revokeObjectURL(hasil.src);
-  hasil.src = URL.createObjectURL(blob);
-  hasil.hidden = false; video.hidden = true;
-  $('ambil').hidden = $('balik').hidden = true;
-  $('ulang').hidden = false; $('simpan').disabled = false;
-  status.textContent = '';
-  matikanKamera();
-}
-
-function ulang() {
-  foto = null;
-  hasil.hidden = true; video.hidden = false;
-  $('ambil').hidden = $('balik').hidden = false;
-  $('ulang').hidden = true; $('simpan').disabled = true;
-  nyalakanKamera();
-}
-
-$('ambil').onclick = async () => tampilkan(await keJpeg(video, video.videoWidth, video.videoHeight));
-$('balik').onclick = () => { arah = arah === 'environment' ? 'user' : 'environment'; nyalakanKamera(); };
-$('ulang').onclick = () => { status.textContent = ''; ulang(); };
-
-$('simpan').onclick = async () => {
-  if (!foto) return;
-  if (!$('unit').value) {
-    status.textContent = 'Pilih unit terlebih dahulu.';
-    $('unit').focus();
-    return;
-  }
-  const tombol = ['simpan', 'ulang'].map($);
-  tombol.forEach(b => b.disabled = true);
-  status.textContent = 'Menyimpan...';
-  const fd = new FormData();
-  fd.append('file', foto, 'foto.jpg');
-  fd.append('nama', $('nama').value);
-  fd.append('unit', $('unit').value);
-  let berhasil = false;
-  try {
-    const res = await fetch('/upload', { method: 'POST', body: fd });
-    const j = await res.json();
-    if (!j.success) throw new Error(j.error);
-    berhasil = true;
-  } catch (e) {
-    status.textContent = 'Gagal menyimpan: ' + e.message;
-  }
-  tombol.forEach(b => b.disabled = false);
-  if (berhasil) {
-    $('nama').value = '';
-    ulang();
-    status.textContent = 'Foto tersimpan di Google Drive.';
-  }
-};
-
-nyalakanKamera();
-</script>
-</body>
-</html>"""
-
-
-@app.route("/", methods=["GET"])
+@app.route("/")
 def index():
-    opsi = "".join(f"<option>{html.escape(u)}</option>" for u in UNIT)
-    return HTML.replace("__OPSI_UNIT__", opsi), 200, {"Content-Type": "text/html; charset=utf-8"}
+    return render_template("foto.html", units=UNIT)
 
 
 @app.route("/upload", methods=["POST"])
@@ -269,19 +189,191 @@ def upload():
         return gagal("File harus berupa JPEG.", 422)
     if len(data) > MAX_BYTES:
         return gagal("Ukuran foto maksimal 4 MB.", 422)
-
     unit = request.form.get("unit", "")
     if unit not in UNIT:
         return gagal("Pilih unit terlebih dahulu.", 422)
 
     nama = re.sub(r"[^A-Za-z0-9._-]", "_", request.form.get("nama", "").strip())[:60] or "foto"
-    stamp = datetime.now(WITA).strftime("%Y%m%d-%H%M%S")
+    waktu = datetime.now(WITA)
+    nama_file = f"{waktu:%Y%m%d-%H%M%S}-{nama}.jpg"
     try:
-        url = upload_to_drive(f"{stamp}-{nama}.jpg", data, unit)
+        db = siapkan_db() if SPREADSHEET_ID else None
+        tujuan = daftar_tujuan(db)
     except Exception:
-        logging.exception("Error di /upload")
+        logging.exception("Database gagal dibaca")
+        return gagal("Database gagal dibaca. Cek log Vercel.", 500)
+
+    hasil, sukses = [], 0
+    for email, token, folder in tujuan:
+        try:
+            unggah(token(), folder, nama_file, data, unit)
+            sukses += 1
+            hasil.append(f"{email}: OK")
+        except Exception:
+            logging.exception("Unggah gagal ke %s", email)
+            hasil.append(f"{email}: GAGAL")
+
+    if db:
+        try:
+            catat(db, [f"{waktu:%Y-%m-%d %H:%M:%S}", unit, nama_file, "; ".join(hasil)])
+        except Exception:
+            logging.exception("Gagal mencatat riwayat")
+
+    if not sukses:
         return gagal("Unggah ke Drive gagal. Cek log Vercel.", 500)
-    return jsonify({"success": True, "url": url})
+    out = {"success": True}
+    if sukses < len(tujuan):
+        out["peringatan"] = f"Tersimpan di {sukses} dari {len(tujuan)} akun. Hubungi admin."
+    return jsonify(out)
+
+
+# ── Admin ─────────────────────────────────────────────────────────────────────
+@app.context_processor
+def pasang_csrf():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_hex(16)
+    return {"csrf": session["csrf"]}
+
+
+@app.before_request
+def cek_csrf():
+    if request.method == "POST" and request.path != "/upload":
+        if not hmac.compare_digest(request.form.get("csrf", "").encode(), session.get("csrf", "x").encode()):
+            abort(400)
+
+
+def wajib_admin(fn):
+    @wraps(fn)
+    def bungkus(*a, **k):
+        if not session.get("admin"):
+            return redirect(url_for("login"))
+        return fn(*a, **k)
+    return bungkus
+
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        if not (ADMIN_PASSWORD and SECRET_KEY):
+            flash("ADMIN_PASSWORD atau SECRET_KEY belum diatur.")
+        elif hmac.compare_digest(request.form.get("password", "").encode(), ADMIN_PASSWORD.encode()):
+            session.clear()
+            session.permanent = True
+            session["admin"] = True
+            return redirect(url_for("admin"))
+        else:
+            flash("Kata sandi salah.")
+    return render_template("login.html")
+
+
+@app.route("/admin/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/admin")
+@wajib_admin
+def admin():
+    akun, riwayat = [], []
+    try:
+        if not SPREADSHEET_ID:
+            raise RuntimeError("SPREADSHEET_ID belum diatur.")
+        db = siapkan_db()
+        akun = baca_akun(db)
+        riwayat = baca(db, "unggahan")[-10:][::-1]
+    except Exception as e:
+        logging.exception("Admin: database gagal")
+        flash(f"Database gagal dibaca: {e}")
+    return render_template("admin.html", akun=akun, riwayat=riwayat)
+
+
+@app.route("/admin/akun/<id>", methods=["POST"])
+@wajib_admin
+def ubah_akun(id):
+    try:
+        db = siapkan_db()
+        akun = baca_akun(db)
+        a = next((x for x in akun if x["id"] == id), None)
+        if not a:
+            abort(404)
+        aksi = request.form.get("aksi")
+        if aksi == "folder":
+            folder = request.form.get("folder_id", "").strip()
+            if folder:
+                if not re.fullmatch(r"[A-Za-z0-9_-]+", folder):
+                    raise ValueError("Tempel ID folder saja, bukan URL.")
+                s = sesi(sandi().decrypt(a["token"].encode()).decode())
+                info = cek(s.get(f"{DRIVE}/files/{folder}", params={
+                    "fields": "mimeType,capabilities(canAddChildren)",
+                    "supportsAllDrives": "true"}, timeout=30), "Folder")
+                if (info["mimeType"] != "application/vnd.google-apps.folder"
+                        or not info["capabilities"]["canAddChildren"]):
+                    raise ValueError("ID itu bukan folder yang bisa diisi akun ini.")
+            a["folder_id"] = folder
+        elif aksi == "utama":
+            for x in akun:
+                x["peran"] = "backup"
+            a["peran"], a["aktif"] = "utama", "1"
+        elif aksi == "aktif" and a["peran"] != "utama":
+            a["aktif"] = "0" if a["aktif"] == "1" else "1"
+        elif aksi == "hapus" and a["peran"] != "utama":
+            akun.remove(a)
+        tulis_akun(db, akun)
+        flash("Tersimpan.")
+    except (RuntimeError, ValueError) as e:
+        logging.exception("Admin: ubah akun gagal")
+        flash(f"Gagal: {e}")
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/hubungkan", methods=["POST"])
+@wajib_admin
+def hubungkan():
+    session["state"] = secrets.token_urlsafe(24)
+    return redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": url_for("callback", _external=True),
+        "response_type": "code",
+        "scope": SCOPE,
+        "access_type": "offline",
+        "prompt": "consent select_account",
+        "state": session["state"],
+    }))
+
+
+@app.route("/oauth2/callback")
+@wajib_admin
+def callback():
+    state = session.pop("state", None)
+    if not state or request.args.get("state") != state or not request.args.get("code"):
+        flash("Penghubungan akun dibatalkan atau tidak valid.")
+        return redirect(url_for("admin"))
+    try:
+        tok = cek(requests.post("https://oauth2.googleapis.com/token", data={
+            "code": request.args["code"],
+            "client_id": GOOGLE_CLIENT_ID,
+            "client_secret": GOOGLE_CLIENT_SECRET,
+            "redirect_uri": url_for("callback", _external=True),
+            "grant_type": "authorization_code"}, timeout=30), "Token")
+        refresh = tok["refresh_token"]
+        email = cek(sesi(refresh).get(f"{DRIVE}/about", params={"fields": "user(emailAddress)"},
+                                      timeout=30), "Profil")["user"]["emailAddress"]
+        enkripsi = sandi().encrypt(refresh.encode()).decode()
+        db = siapkan_db()
+        akun = baca_akun(db)
+        lama = next((a for a in akun if a["email"] == email), None)
+        if lama:
+            lama["token"] = enkripsi
+        else:
+            akun.append({"id": secrets.token_hex(4), "email": email, "token": enkripsi,
+                         "folder_id": "", "peran": "backup" if akun else "utama", "aktif": "1"})
+        tulis_akun(db, akun)
+        flash(f"Akun {email} terhubung.")
+    except Exception as e:
+        logging.exception("Callback OAuth gagal")
+        flash(f"Gagal menghubungkan akun: {e}")
+    return redirect(url_for("admin"))
 
 
 if __name__ == "__main__":
