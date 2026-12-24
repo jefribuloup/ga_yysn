@@ -1,0 +1,239 @@
+import hmac
+import io
+import json
+import logging
+import os
+import re
+from datetime import datetime, timedelta, timezone
+
+from flask import Flask, request, jsonify
+from google.auth.transport.requests import AuthorizedSession, Request
+from google.oauth2.credentials import Credentials
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+GOOGLE_CLIENT_ID     = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "")
+DRIVE_FOLDER_ID      = os.environ.get("DRIVE_FOLDER_ID", "")
+UPLOAD_PIN           = os.environ.get("UPLOAD_PIN", "")
+
+MAX_BYTES = 4 * 1024 * 1024          # batas body request Vercel ~4,5 MB
+app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES + 64 * 1024
+WITA = timezone(timedelta(hours=8))
+
+
+def drive_session():
+    creds = Credentials(
+        token=None,
+        refresh_token=GOOGLE_REFRESH_TOKEN,
+        client_id=GOOGLE_CLIENT_ID,
+        client_secret=GOOGLE_CLIENT_SECRET,
+        token_uri="https://oauth2.googleapis.com/token",
+        scopes=["https://www.googleapis.com/auth/drive"],
+    )
+    creds.refresh(Request())
+    return AuthorizedSession(creds)
+
+
+def upload_to_drive(filename: str, data: bytes) -> str:
+    """Unggah JPEG ke folder Drive. File tetap privat."""
+    meta = {"name": filename, "mimeType": "image/jpeg"}
+    if DRIVE_FOLDER_ID:
+        meta["parents"] = [DRIVE_FOLDER_ID]
+
+    boundary = "foto_boundary_7f3a9c"
+    body = (
+        f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+        f"{json.dumps(meta)}\r\n--{boundary}\r\nContent-Type: image/jpeg\r\n\r\n"
+    ).encode("utf-8") + data + f"\r\n--{boundary}--".encode("utf-8")
+
+    r = drive_session().post(
+        "https://www.googleapis.com/upload/drive/v3/files"
+        "?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true",
+        data=body,
+        headers={"Content-Type": f"multipart/related; boundary={boundary}"},
+        timeout=60,
+    )
+    if not r.ok:
+        raise RuntimeError(f"Drive {r.status_code}: {r.text[:400]}")
+    return r.json()["webViewLink"]
+
+
+def gagal(pesan: str, kode: int):
+    return jsonify({"success": False, "error": pesan}), kode
+
+
+HTML = r"""<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foto ke Drive</title>
+<style>
+  :root { color-scheme: light dark; --bg:#eef1f4; --fg:#14202b; --line:#c4ced7; --accent:#0b6e5f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10181f; --fg:#e8eef3; --line:#33424f; --accent:#2ba38f; } }
+  * { box-sizing:border-box; }
+  body { margin:0 auto; max-width:520px; padding:20px 16px; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
+  h1 { font-size:22px; margin:0 0 16px; }
+  .layar { aspect-ratio:3/4; background:#000; border-radius:14px; overflow:hidden; }
+  .layar video, .layar img { width:100%; height:100%; object-fit:contain; display:block; }
+  [hidden] { display:none !important; }
+  input, button, .pilih { font:inherit; width:100%; margin-top:10px; padding:12px; border-radius:10px; border:1.5px solid var(--line); background:transparent; color:inherit; }
+  button, .pilih { cursor:pointer; text-align:center; display:block; }
+  button.utama { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  #status { min-height:1.5em; margin-top:12px; overflow-wrap:anywhere; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<h1>Ambil foto, simpan ke Google Drive</h1>
+<div class="layar">
+  <video id="video" autoplay playsinline muted></video>
+  <img id="hasil" alt="Hasil foto" hidden>
+</div>
+
+<button id="ambil" class="utama" disabled>Ambil foto</button>
+<button id="balik">Ganti kamera</button>
+<label class="pilih">Pilih dari galeri / kamera HP<input id="file" type="file" accept="image/*" hidden></label>
+<button id="ulang" hidden>Foto ulang</button>
+<input id="nama" type="text" placeholder="Nama file (opsional)" maxlength="60">
+<input id="pin" type="password" placeholder="PIN unggah">
+<button id="simpan" class="utama" disabled>Simpan ke Drive</button>
+<div id="status" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const video = $('video'), hasil = $('hasil'), status = $('status');
+let stream = null, arah = 'environment', foto = null;
+
+function matikanKamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+}
+
+async function nyalakanKamera() {
+  matikanKamera();
+  $('ambil').disabled = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: arah, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    video.srcObject = stream;
+  } catch (e) {
+    status.textContent = 'Kamera tidak bisa dibuka. Izinkan akses kamera atau pakai tombol galeri / kamera HP.';
+  }
+}
+video.onloadedmetadata = () => { $('ambil').disabled = false; };
+
+// Perkecil ke maks. 1920 px dan jadikan JPEG agar di bawah batas Vercel
+function keJpeg(sumber, w, h) {
+  const skala = Math.min(1, 1920 / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * skala); c.height = Math.round(h * skala);
+  c.getContext('2d').drawImage(sumber, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+}
+
+function tampilkan(blob) {
+  foto = blob;
+  URL.revokeObjectURL(hasil.src);
+  hasil.src = URL.createObjectURL(blob);
+  hasil.hidden = false; video.hidden = true;
+  $('ambil').hidden = $('balik').hidden = true;
+  $('ulang').hidden = false; $('simpan').disabled = false;
+  status.textContent = '';
+  matikanKamera();
+}
+
+function ulang() {
+  foto = null;
+  hasil.hidden = true; video.hidden = false;
+  $('ambil').hidden = $('balik').hidden = false;
+  $('ulang').hidden = true; $('simpan').disabled = true;
+  nyalakanKamera();
+}
+
+$('ambil').onclick = async () => tampilkan(await keJpeg(video, video.videoWidth, video.videoHeight));
+$('balik').onclick = () => { arah = arah === 'environment' ? 'user' : 'environment'; nyalakanKamera(); };
+$('ulang').onclick = () => { status.textContent = ''; ulang(); };
+
+$('file').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f);
+    tampilkan(await keJpeg(bmp, bmp.width, bmp.height));
+  } catch (err) {
+    status.textContent = 'Format gambar tidak didukung. Pilih JPG atau PNG.';
+  }
+};
+
+$('simpan').onclick = async () => {
+  if (!foto) return;
+  const tombol = ['simpan', 'ulang'].map($);
+  tombol.forEach(b => b.disabled = true);
+  $('file').disabled = true;
+  status.textContent = 'Menyimpan...';
+  const fd = new FormData();
+  fd.append('file', foto, 'foto.jpg');
+  fd.append('nama', $('nama').value);
+  fd.append('pin', $('pin').value);
+  let berhasil = false;
+  try {
+    const res = await fetch('/upload', { method: 'POST', body: fd });
+    const j = await res.json();
+    if (!j.success) throw new Error(j.error);
+    berhasil = true;
+  } catch (e) {
+    status.textContent = 'Gagal menyimpan: ' + e.message;
+  }
+  tombol.forEach(b => b.disabled = false);
+  $('file').disabled = false;
+  if (berhasil) {
+    $('nama').value = '';
+    ulang();
+    status.textContent = 'Foto tersimpan di Google Drive.';
+  }
+};
+
+nyalakanKamera();
+</script>
+</body>
+</html>"""
+
+
+@app.route("/", methods=["GET"])
+def index():
+    return HTML, 200, {"Content-Type": "text/html; charset=utf-8"}
+
+
+@app.route("/upload", methods=["POST"])
+def upload():
+    if not (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN and UPLOAD_PIN):
+        return gagal("Environment Variables belum lengkap.", 500)
+    if not hmac.compare_digest(request.form.get("pin", "").encode(), UPLOAD_PIN.encode()):
+        return gagal("PIN salah.", 401)
+    f = request.files.get("file")
+    if not f:
+        return gagal("Foto tidak ditemukan.", 422)
+    data = f.read()
+    if not data.startswith(b"\xff\xd8\xff"):
+        return gagal("File harus berupa JPEG.", 422)
+    if len(data) > MAX_BYTES:
+        return gagal("Ukuran foto maksimal 4 MB.", 422)
+
+    nama = re.sub(r"[^A-Za-z0-9._-]", "_", request.form.get("nama", "").strip())[:60] or "foto"
+    stamp = datetime.now(WITA).strftime("%Y%m%d-%H%M%S")
+    try:
+        url = upload_to_drive(f"{stamp}-{nama}.jpg", data)
+    except Exception:
+        logging.exception("Error di /upload")
+        return gagal("Unggah ke Drive gagal. Cek log Vercel.", 500)
+    return jsonify({"success": True, "url": url})
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
