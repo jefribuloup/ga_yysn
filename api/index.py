@@ -1,5 +1,6 @@
 import io
 import json
+import html
 import logging
 import os
 import re
@@ -16,6 +17,20 @@ GOOGLE_CLIENT_ID     = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "")
 DRIVE_FOLDER_ID      = os.environ.get("DRIVE_FOLDER_ID", "")
+
+UNIT = [
+    "Universitas Bosowa",
+    "Politeknik Bosowa",
+    "Bosowa School Makassar",
+    "Sekolah Alam Bosowa",
+    "Sekolah Bosowa Bina Insani (Bogor)",
+    "Sekolah Bosowa Al-Azhar Cilegon",
+    "Yayasan Aksa Mahmud",
+    "Klinik Pratama Bosowa",
+    "Bosowa Peduli",
+    "Business Center Unibos",
+    "Masjid Agung 45",
+]
 
 MAX_BYTES = 4 * 1024 * 1024          # batas body request Vercel ~4,5 MB
 app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES + 64 * 1024
@@ -35,11 +50,30 @@ def drive_session():
     return AuthorizedSession(creds)
 
 
-def upload_to_drive(filename: str, data: bytes) -> str:
-    """Unggah JPEG ke folder Drive. File tetap privat."""
-    meta = {"name": filename, "mimeType": "image/jpeg"}
-    if DRIVE_FOLDER_ID:
-        meta["parents"] = [DRIVE_FOLDER_ID]
+def folder_unit(sess, unit: str) -> str:
+    """Return ID subfolder unit, buat bila belum ada."""
+    api = "https://www.googleapis.com/drive/v3/files"
+    induk = DRIVE_FOLDER_ID or "root"
+    q = (f"name = '{unit}' and '{induk}' in parents and trashed = false "
+         "and mimeType = 'application/vnd.google-apps.folder'")
+    r = sess.get(api, params={"q": q, "fields": "files(id)", "supportsAllDrives": "true",
+                              "includeItemsFromAllDrives": "true"}, timeout=30)
+    if not r.ok:
+        raise RuntimeError(f"Drive cari folder {r.status_code}: {r.text[:400]}")
+    ada = r.json().get("files")
+    if ada:
+        return ada[0]["id"]
+    r = sess.post(api + "?supportsAllDrives=true", json={
+        "name": unit, "parents": [induk], "mimeType": "application/vnd.google-apps.folder"}, timeout=30)
+    if not r.ok:
+        raise RuntimeError(f"Drive buat folder {r.status_code}: {r.text[:400]}")
+    return r.json()["id"]
+
+
+def upload_to_drive(filename: str, data: bytes, unit: str) -> str:
+    """Unggah JPEG ke subfolder unit di Drive. File tetap privat."""
+    sess = drive_session()
+    meta = {"name": filename, "mimeType": "image/jpeg", "parents": [folder_unit(sess, unit)]}
 
     boundary = "foto_boundary_7f3a9c"
     body = (
@@ -47,7 +81,7 @@ def upload_to_drive(filename: str, data: bytes) -> str:
         f"{json.dumps(meta)}\r\n--{boundary}\r\nContent-Type: image/jpeg\r\n\r\n"
     ).encode("utf-8") + data + f"\r\n--{boundary}--".encode("utf-8")
 
-    r = drive_session().post(
+    r = sess.post(
         "https://www.googleapis.com/upload/drive/v3/files"
         "?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true",
         data=body,
@@ -83,11 +117,11 @@ HTML = r"""<!DOCTYPE html>
   .layar video, .layar img { width:100%; height:100%; object-fit:contain; display:block; }
   [hidden] { display:none !important; }
   .panel { display:flex; flex-direction:column; gap:10px; min-width:0; }
-  input, button { font:inherit; width:100%; min-height:48px; padding:10px 14px; border-radius:10px; border:1.5px solid var(--line); background:var(--card); color:inherit; }
+  select, input, button { font:inherit; width:100%; min-height:48px; padding:10px 14px; border-radius:10px; border:1.5px solid var(--line); background:var(--card); color:inherit; }
   button { cursor:pointer; }
   button.utama { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
   button:disabled { opacity:.5; cursor:default; }
-  input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   #status { min-height:1.5em; overflow-wrap:anywhere; }
   /* Tablet */
   @media (min-width:600px) {
@@ -115,6 +149,9 @@ HTML = r"""<!DOCTYPE html>
 <button id="ambil" class="utama" disabled>Ambil foto</button>
 <button id="balik">Ganti kamera</button>
 <button id="ulang" hidden>Foto ulang</button>
+<select id="unit" aria-label="Unit" required>
+  <option value="">-- Pilih unit --</option>__OPSI_UNIT__
+</select>
 <input id="nama" type="text" placeholder="Nama file (opsional)" maxlength="60">
 <button id="simpan" class="utama" disabled>Simpan ke Drive</button>
 <div id="status" role="status"></div>
@@ -179,12 +216,18 @@ $('ulang').onclick = () => { status.textContent = ''; ulang(); };
 
 $('simpan').onclick = async () => {
   if (!foto) return;
+  if (!$('unit').value) {
+    status.textContent = 'Pilih unit terlebih dahulu.';
+    $('unit').focus();
+    return;
+  }
   const tombol = ['simpan', 'ulang'].map($);
   tombol.forEach(b => b.disabled = true);
   status.textContent = 'Menyimpan...';
   const fd = new FormData();
   fd.append('file', foto, 'foto.jpg');
   fd.append('nama', $('nama').value);
+  fd.append('unit', $('unit').value);
   let berhasil = false;
   try {
     const res = await fetch('/upload', { method: 'POST', body: fd });
@@ -210,7 +253,8 @@ nyalakanKamera();
 
 @app.route("/", methods=["GET"])
 def index():
-    return HTML, 200, {"Content-Type": "text/html; charset=utf-8"}
+    opsi = "".join(f"<option>{html.escape(u)}</option>" for u in UNIT)
+    return HTML.replace("__OPSI_UNIT__", opsi), 200, {"Content-Type": "text/html; charset=utf-8"}
 
 
 @app.route("/upload", methods=["POST"])
@@ -226,10 +270,14 @@ def upload():
     if len(data) > MAX_BYTES:
         return gagal("Ukuran foto maksimal 4 MB.", 422)
 
+    unit = request.form.get("unit", "")
+    if unit not in UNIT:
+        return gagal("Pilih unit terlebih dahulu.", 422)
+
     nama = re.sub(r"[^A-Za-z0-9._-]", "_", request.form.get("nama", "").strip())[:60] or "foto"
     stamp = datetime.now(WITA).strftime("%Y%m%d-%H%M%S")
     try:
-        url = upload_to_drive(f"{stamp}-{nama}.jpg", data)
+        url = upload_to_drive(f"{stamp}-{nama}.jpg", data, unit)
     except Exception:
         logging.exception("Error di /upload")
         return gagal("Unggah ke Drive gagal. Cek log Vercel.", 500)
