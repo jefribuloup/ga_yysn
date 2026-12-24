@@ -6,6 +6,9 @@
   .nav-admin { position:sticky; top:0; z-index:5; justify-content:flex-start; flex-wrap:wrap; background:var(--bg); padding:10px 0 0; }
   .nav-admin a { padding:8px 4px; text-decoration:none; border-bottom:3px solid transparent; }
   .nav-admin a[aria-current="page"] { border-color:var(--accent); font-weight:600; }
+  label input[type="checkbox"] { width:auto; min-height:0; margin-right:8px; }
+  .galat { color:#c0392b; font-weight:600; }
+  [aria-invalid="true"] { border-color:#c0392b; }
   .muat { flex-basis:100%; height:3px; overflow:hidden; background:var(--line); visibility:hidden; }
   .muat::after { content:""; display:block; width:40%; height:100%; background:var(--accent); animation:geser 1s ease-in-out infinite; }
   .sibuk .muat { visibility:visible; }
@@ -34,13 +37,37 @@ function atur(nilai) {
 }
 
 // Ambil halaman lewat fetch, lalu ganti isinya saja
-async function muat(url, opsi, riwayat) {
+function tampilkanGalat(form, pesan) {
+  let kotak = form.querySelector('.galat');
+  if (!kotak) {
+    kotak = document.createElement('div');
+    kotak.className = 'galat';
+    kotak.setAttribute('role', 'alert');
+    form.append(kotak);
+  }
+  kotak.textContent = pesan;
+  const nama = /jabatan sudah|jabatan, dan unit/i.test(pesan) ? 'jabatan'
+    : /kata sandi/i.test(pesan) ? 'password' : /folder|ID /.test(pesan) ? 'folder_id' : null;
+  const isian = nama && form.querySelector('[name="' + nama + '"]');
+  if (isian) { isian.setAttribute('aria-invalid', 'true'); isian.focus(); }
+  kotak.scrollIntoView({ block: 'nearest' });
+}
+
+async function muat(url, opsi, riwayat, form) {
   if (sibuk) return;
   atur(true);
   try {
     const res = await fetch(url, opsi);
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
     const baru = doc.getElementById('konten');
+    // Simpan gagal: biarkan form apa adanya, cukup tampilkan pesannya
+    if (form) {
+      const galat = doc.querySelector('[data-error]');
+      if (galat || !res.ok) {
+        tampilkanGalat(form, galat ? galat.textContent : 'Gagal menyimpan (kode ' + res.status + '). Coba lagi.');
+        return;
+      }
+    }
     if (!baru) { location.href = res.url; return; }   // sesi habis atau error
     document.getElementById('konten').replaceWith(baru);
     const path = new URL(res.url).pathname;
@@ -68,10 +95,20 @@ document.addEventListener('submit', e => {
   const form = e.target;
   if (!form.hasAttribute('data-ajax')) return;
   e.preventDefault();
-  const fd = new FormData(form);
+  if (sibuk) return;
   const tombol = e.submitter || form.querySelector('[name="aksi"]');
+  if (tombol && tombol.value === 'hapus' && !confirm('Hapus akun ini? Tindakan tidak bisa dibatalkan.')) return;
+  form.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid'));
+  form.querySelector('.galat')?.remove();
+  const fd = new FormData(form);
   if (tombol && tombol.name) fd.append(tombol.name, tombol.value);
-  muat(form.action, { method: 'POST', body: fd }, true);
+  muat(form.action, { method: 'POST', body: fd }, true, form);
+});
+
+document.addEventListener('change', e => {
+  if (!e.target.matches('[data-lihat]')) return;
+  const isian = e.target.closest('form').querySelector('[name="password"]');
+  isian.type = e.target.checked ? 'text' : 'password';
 });
 
 window.addEventListener('popstate', () => {
