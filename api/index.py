@@ -67,38 +67,60 @@ HTML = r"""<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Foto ke Drive</title>
 <style>
-  :root { color-scheme: light dark; --bg:#eef1f4; --fg:#14202b; --line:#c4ced7; --accent:#0b6e5f; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#10181f; --fg:#e8eef3; --line:#33424f; --accent:#2ba38f; } }
+  :root { color-scheme: light dark; --bg:#eef1f4; --card:#fff; --fg:#14202b; --line:#c4ced7; --accent:#0b6e5f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10181f; --card:#18232c; --fg:#e8eef3; --line:#33424f; --accent:#178a76; } }
   * { box-sizing:border-box; }
-  body { margin:0 auto; max-width:520px; padding:20px 16px; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
-  h1 { font-size:22px; margin:0 0 16px; }
-  .layar { aspect-ratio:3/4; background:#000; border-radius:14px; overflow:hidden; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    padding:max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+  main { width:100%; max-width:480px; }
+  h1 { font-size:clamp(19px, 2.5vw, 26px); line-height:1.25; margin:0 0 16px; }
+  .isi { display:grid; gap:12px; }
+  .layar { width:100%; aspect-ratio:3/4; max-height:54dvh; background:#000; border-radius:14px; overflow:hidden; }
   .layar video, .layar img { width:100%; height:100%; object-fit:contain; display:block; }
   [hidden] { display:none !important; }
-  input, button { font:inherit; width:100%; margin-top:10px; padding:12px; border-radius:10px; border:1.5px solid var(--line); background:transparent; color:inherit; }
+  .panel { display:flex; flex-direction:column; gap:10px; min-width:0; }
+  input, button { font:inherit; width:100%; min-height:48px; padding:10px 14px; border-radius:10px; border:1.5px solid var(--line); background:var(--card); color:inherit; }
   button { cursor:pointer; }
   button.utama { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
   button:disabled { opacity:.5; cursor:default; }
-  #status { min-height:1.5em; margin-top:12px; overflow-wrap:anywhere; }
-  a { color:var(--accent); }
+  input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  #status { min-height:1.5em; overflow-wrap:anywhere; }
+  /* Tablet */
+  @media (min-width:600px) {
+    main { max-width:640px; }
+    .layar { aspect-ratio:4/3; }
+  }
+  /* Laptop, desktop, dan layar mendatar */
+  @media (min-width:900px), (orientation:landscape) and (min-width:600px) {
+    main { max-width:1080px; }
+    .isi { grid-template-columns:minmax(0, 1fr) clamp(220px, 28vw, 320px); gap:20px; align-items:start; }
+    .layar { aspect-ratio:4/3; max-height:calc(100dvh - 100px); }
+  }
 </style>
 </head>
 <body>
+<main>
 <h1>Ambil foto, simpan ke Google Drive</h1>
+<div class="isi">
 <div class="layar">
   <video id="video" autoplay playsinline muted></video>
   <img id="hasil" alt="Hasil foto" hidden>
 </div>
 
+<div class="panel">
 <button id="ambil" class="utama" disabled>Ambil foto</button>
 <button id="balik">Ganti kamera</button>
 <button id="ulang" hidden>Foto ulang</button>
 <input id="nama" type="text" placeholder="Nama file (opsional)" maxlength="60">
 <button id="simpan" class="utama" disabled>Simpan ke Drive</button>
 <div id="status" role="status"></div>
+</div>
+</div>
+</main>
 
 <script>
 const $ = id => document.getElementById(id);
