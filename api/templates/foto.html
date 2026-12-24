@@ -4,8 +4,11 @@
   <div class="layar">
     <video id="video" autoplay playsinline muted></video>
     <img id="hasil" alt="Hasil foto" hidden>
+    <button type="button" id="penuh" class="bulat" aria-label="Kamera penuh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
+    <button type="button" id="batal-penuh" class="bulat" aria-label="Batalkan kamera penuh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
-  <div class="panel">
+  <button type="button" id="laci" aria-expanded="false" aria-controls="kontrol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Kontrol</button>
+  <div class="panel" id="kontrol">
     {# Unit tetap: disembunyikan, hanya akun "Semua unit" yang memilih #}
     <div class="pilih-unit" {% if units|length == 1 %}hidden{% endif %}>
       <label for="unit">Unit</label>
