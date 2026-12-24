@@ -330,9 +330,20 @@ def pasang_csrf():
 
 @app.before_request
 def cek_csrf():
-    if request.method == "POST":
-        if not hmac.compare_digest(request.form.get("csrf", "").encode(), session.get("csrf", "x").encode()):
-            abort(400)
+    # Keluar selalu diizinkan, walau halaman sudah kedaluwarsa (cookie sudah SameSite=Lax)
+    if request.method != "POST" or request.path in ("/logout", "/admin/logout"):
+        return None
+    if hmac.compare_digest(request.form.get("csrf", "").encode(), session.get("csrf", "x").encode()):
+        return None
+    pesan = "Halaman sudah kedaluwarsa. Muat ulang, lalu ulangi."
+    if request.path == "/upload":
+        return gagal(pesan, 400)
+    flash(pesan, "error")
+    if request.path == "/login":
+        return redirect(url_for("masuk"))
+    if request.path == "/admin/login":
+        return redirect(url_for("login"))
+    return redirect(url_for("pengguna" if request.path == "/admin/pengguna" else "admin"))
 
 
 def wajib_admin(fn):
