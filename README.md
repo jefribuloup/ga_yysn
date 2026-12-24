@@ -7,6 +7,7 @@ Aplikasi web (Flask, Vercel) untuk mengambil foto lalu menyimpannya ke Google Dr
 - Ambil foto langsung dari kamera (depan/belakang)
 - Foto diperkecil otomatis (maks. 1920 px, JPEG, maks. 4 MB)
 - File di Drive tetap privat
+- Pilihan unit; foto masuk ke subfolder sesuai unit (dibuat otomatis)
 - Nama file: `YYYYMMDD-HHMMSS-nama.jpg` (waktu WITA)
 
 ## Struktur
