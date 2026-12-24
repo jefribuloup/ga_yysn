@@ -6,13 +6,14 @@ import logging
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlencode
 
 import requests
 from cryptography.fernet import Fernet
-from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2.credentials import Credentials
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -329,6 +330,88 @@ def upload():
     if sukses < len(tujuan):
         out["peringatan"] = f"Tersimpan di {sukses} dari {len(tujuan)} akun. Hubungi admin."
     return jsonify(out)
+
+
+# ── Galeri ────────────────────────────────────────────────────────────────────
+_utama = {"s": None, "folder": "", "habis": 0}
+
+
+def drive_utama(db=None):
+    """Sesi Drive akun utama dan folder tujuannya, disimpan 5 menit agar thumbnail cepat."""
+    if db or time.time() > _utama["habis"]:
+        _, token, folder = daftar_tujuan(db or siapkan_db())[0]
+        _utama.update(s=sesi(token()), folder=folder or "root", habis=time.time() + 300)
+    return _utama["s"], _utama["folder"]
+
+
+def cari_drive(s, q: str, fields: str) -> list:
+    hasil, lanjut = [], None
+    while True:
+        params = {"q": q, "fields": f"nextPageToken,files({fields})", "pageSize": 1000,
+                  "supportsAllDrives": "true", "includeItemsFromAllDrives": "true"}
+        if lanjut:
+            params["pageToken"] = lanjut
+        data = cek(s.get(f"{DRIVE}/files", params=params, timeout=30), "Drive daftar")
+        hasil += data.get("files", [])
+        lanjut = data.get("nextPageToken")
+        if not lanjut:
+            return hasil
+
+
+def tanda(username: str, file_id: str) -> str:
+    return hmac.new(app.secret_key.encode(), f"{username}:{file_id}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+@app.route("/galeri")
+@wajib_login
+def galeri():
+    login, foto, error = session["user"], [], ""
+    try:
+        db = siapkan_db()
+        u = cari_pengguna(db, login["username"])
+        if not u or u["unit"] != login["unit"] or u["sandi"][-12:] != login.get("v"):
+            session.clear()
+            return redirect(url_for("masuk"))
+        s, induk = drive_utama(db)
+        nama = " or ".join(f"name = '{x}'" for x in (UNIT if login["unit"] == SEMUA else [login["unit"]]))
+        folder = {x["id"]: x["name"] for x in cari_drive(
+            s, f"({nama}) and '{induk}' in parents and trashed = false "
+               "and mimeType = 'application/vnd.google-apps.folder'", "id,name")}
+        if folder:
+            di = " or ".join(f"'{i}' in parents" for i in folder)
+            data = cari_drive(s, f"({di}) and trashed = false and mimeType = 'image/jpeg'",
+                              "id,name,parents,createdTime")
+            for x in sorted(data, key=lambda x: x["createdTime"], reverse=True):
+                waktu = datetime.fromisoformat(x["createdTime"].replace("Z", "+00:00")).astimezone(WITA)
+                foto.append({"nama": x["name"], "unit": folder.get(x["parents"][0], ""),
+                             "waktu": f"{waktu:%d/%m/%Y %H:%M}",
+                             "url": url_for("galeri_foto", file_id=x["id"], t=tanda(login["username"], x["id"]))})
+    except Exception:
+        logging.exception("Galeri gagal dimuat")
+        error = "Galeri gagal dimuat. Muat ulang halaman atau hubungi admin."
+    return render_template("galeri.html", foto=foto, error=error)
+
+
+@app.route("/galeri/foto/<file_id>")
+@wajib_login
+def galeri_foto(file_id):
+    # Tanda hanya dibuat oleh halaman galeri, jadi file lain di Drive tidak bisa diambil
+    if not hmac.compare_digest(request.args.get("t", ""), tanda(session["user"]["username"], file_id)):
+        abort(404)
+    try:
+        s, _ = drive_utama()
+        url = f"{DRIVE}/files/{file_id}"
+        link = None
+        if not request.args.get("besar"):
+            link = cek(s.get(url, params={"fields": "thumbnailLink", "supportsAllDrives": "true"},
+                             timeout=30), "Drive thumbnail").get("thumbnailLink")
+        r = (s.get(re.sub(r"=s\d+$", "=s480", link), timeout=30) if link
+             else s.get(url, params={"alt": "media", "supportsAllDrives": "true"}, timeout=30))
+        r.raise_for_status()
+    except Exception:
+        logging.exception("Galeri: foto gagal diambil")
+        abort(404)
+    return Response(r.content, mimetype="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
 # ── Admin ─────────────────────────────────────────────────────────────────────
