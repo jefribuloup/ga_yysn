@@ -22,28 +22,39 @@
   bayang();
 
   const fill = bar.firstElementChild;
-  let nilai = 0, rayap, tunda, mulai = performance.now();
+  let nilai = 0, frame, tunda, lepas, lalu = 0, selesai = false, mulai = 0;
   const gambar = () => { fill.style.transform = 'scaleX(' + nilai + ')'; };
 
+  // Digerakkan tiap frame: melambat mendekati 90%, lalu meluncur ke 100% saat selesai
+  function jalan(kini) {
+    const dt = Math.min(64, Math.max(0, kini - lalu));
+    lalu = kini;
+    nilai += ((selesai ? 1 : .9) - nilai) * (1 - Math.exp(-dt / (selesai ? 90 : 700)));
+    if (selesai && nilai > .995) {
+      nilai = 1; gambar();
+      overlay.classList.add('is-hiding');
+      lepas = setTimeout(() => { root.classList.remove('is-loading'); bar.classList.remove('is-active'); }, 350);
+      return;
+    }
+    gambar();
+    frame = requestAnimationFrame(jalan);
+  }
+
   function start() {
+    cancelAnimationFrame(frame);
     clearTimeout(tunda);
-    clearInterval(rayap);
-    nilai = .08; gambar();
+    clearTimeout(lepas);
+    nilai = 0; selesai = false; gambar();
     bar.classList.add('is-active');
-    rayap = setInterval(() => { nilai += (.9 - nilai) * .12; gambar(); }, 200);
     overlay.classList.remove('is-hiding');
     root.classList.add('is-loading');
-    mulai = performance.now();
+    mulai = lalu = performance.now();
+    frame = requestAnimationFrame(jalan);
   }
 
   function done() {
     clearTimeout(tunda);
-    tunda = setTimeout(() => {
-      clearInterval(rayap);
-      nilai = 1; gambar();
-      overlay.classList.add('is-hiding');
-      tunda = setTimeout(() => { root.classList.remove('is-loading'); bar.classList.remove('is-active'); }, 350);
-    }, Math.max(0, 500 - (performance.now() - mulai)));
+    tunda = setTimeout(() => { selesai = true; }, Math.max(0, 500 - (performance.now() - mulai)));
   }
 
   window.preloader = { start, done };
@@ -51,7 +62,7 @@
   start();
   if (document.readyState === 'complete') done();
   else addEventListener('load', done, { once: true });
-  setTimeout(done, 6000);   // pengaman bila ada aset macet
+  setTimeout(() => { if (!selesai) done(); }, 6000);   // pengaman bila ada aset macet
 
   addEventListener('pageshow', e => { if (e.persisted) done(); });
 })();
