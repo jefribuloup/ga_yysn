@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block isi %}
+<div class="isi" data-csrf="{{ csrf }}">
+  <div class="layar">
+    <video id="video" autoplay playsinline muted></video>
+    <img id="hasil" alt="Hasil foto" hidden>
+    <button type="button" id="penuh" class="bulat" aria-label="Kamera penuh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
+    <button type="button" id="batal-penuh" class="bulat" aria-label="Batalkan kamera penuh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <button type="button" id="laci" aria-expanded="false" aria-controls="kontrol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Kontrol</button>
+  <div class="panel" id="kontrol">
+    {# Unit tetap: disembunyikan, hanya akun "Semua unit" yang memilih #}
+    <div class="pilih-unit" {% if units|length == 1 %}hidden{% endif %}>
+      <label for="unit">Unit</label>
+      <select id="unit" required>
+        {% if units|length > 1 %}<option value="">-- Pilih unit --</option>{% endif %}
+        {% for u in units %}<option>{{ u }}</option>{% endfor %}
+      </select>
+    </div>
+    <label for="nama">Nama file</label>
+    <input id="nama" type="text" placeholder="mis. 16712" maxlength="60" autocomplete="off" required>
+    <div class="aksi">
+      <button id="balik" type="button">Balik</button>
+      <button id="ulang" type="button" hidden>Ulang</button>
+      <button id="ambil" type="button" class="utama" disabled>Ambil foto</button>
+      <button id="simpan" type="button" class="utama" disabled hidden>Coba lagi</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
