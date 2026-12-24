@@ -53,7 +53,5 @@
   else addEventListener('load', done, { once: true });
   setTimeout(done, 6000);   // pengaman bila ada aset macet
 
-  // Kirim form biasa (Masuk/Keluar) juga menampilkan preloader
-  document.addEventListener('submit', e => { if (!e.defaultPrevented) start(); });
   addEventListener('pageshow', e => { if (e.persisted) done(); });
 })();
