@@ -1,4 +1,3 @@
-import hmac
 import io
 import json
 import logging
@@ -17,7 +16,6 @@ GOOGLE_CLIENT_ID     = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "")
 DRIVE_FOLDER_ID      = os.environ.get("DRIVE_FOLDER_ID", "")
-UPLOAD_PIN           = os.environ.get("UPLOAD_PIN", "")
 
 MAX_BYTES = 4 * 1024 * 1024          # batas body request Vercel ~4,5 MB
 app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES + 64 * 1024
@@ -80,8 +78,8 @@ HTML = r"""<!DOCTYPE html>
   .layar { aspect-ratio:3/4; background:#000; border-radius:14px; overflow:hidden; }
   .layar video, .layar img { width:100%; height:100%; object-fit:contain; display:block; }
   [hidden] { display:none !important; }
-  input, button, .pilih { font:inherit; width:100%; margin-top:10px; padding:12px; border-radius:10px; border:1.5px solid var(--line); background:transparent; color:inherit; }
-  button, .pilih { cursor:pointer; text-align:center; display:block; }
+  input, button { font:inherit; width:100%; margin-top:10px; padding:12px; border-radius:10px; border:1.5px solid var(--line); background:transparent; color:inherit; }
+  button { cursor:pointer; }
   button.utama { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
   button:disabled { opacity:.5; cursor:default; }
   #status { min-height:1.5em; margin-top:12px; overflow-wrap:anywhere; }
@@ -97,10 +95,8 @@ HTML = r"""<!DOCTYPE html>
 
 <button id="ambil" class="utama" disabled>Ambil foto</button>
 <button id="balik">Ganti kamera</button>
-<label class="pilih">Pilih dari galeri / kamera HP<input id="file" type="file" accept="image/*" hidden></label>
 <button id="ulang" hidden>Foto ulang</button>
 <input id="nama" type="text" placeholder="Nama file (opsional)" maxlength="60">
-<input id="pin" type="password" placeholder="PIN unggah">
 <button id="simpan" class="utama" disabled>Simpan ke Drive</button>
 <div id="status" role="status"></div>
 
@@ -122,7 +118,7 @@ async function nyalakanKamera() {
       video: { facingMode: arah, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
     video.srcObject = stream;
   } catch (e) {
-    status.textContent = 'Kamera tidak bisa dibuka. Izinkan akses kamera atau pakai tombol galeri / kamera HP.';
+    status.textContent = 'Kamera tidak bisa dibuka. Izinkan akses kamera lalu muat ulang halaman.';
   }
 }
 video.onloadedmetadata = () => { $('ambil').disabled = false; };
@@ -159,28 +155,14 @@ $('ambil').onclick = async () => tampilkan(await keJpeg(video, video.videoWidth,
 $('balik').onclick = () => { arah = arah === 'environment' ? 'user' : 'environment'; nyalakanKamera(); };
 $('ulang').onclick = () => { status.textContent = ''; ulang(); };
 
-$('file').onchange = async e => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f) return;
-  try {
-    const bmp = await createImageBitmap(f);
-    tampilkan(await keJpeg(bmp, bmp.width, bmp.height));
-  } catch (err) {
-    status.textContent = 'Format gambar tidak didukung. Pilih JPG atau PNG.';
-  }
-};
-
 $('simpan').onclick = async () => {
   if (!foto) return;
   const tombol = ['simpan', 'ulang'].map($);
   tombol.forEach(b => b.disabled = true);
-  $('file').disabled = true;
   status.textContent = 'Menyimpan...';
   const fd = new FormData();
   fd.append('file', foto, 'foto.jpg');
   fd.append('nama', $('nama').value);
-  fd.append('pin', $('pin').value);
   let berhasil = false;
   try {
     const res = await fetch('/upload', { method: 'POST', body: fd });
@@ -191,7 +173,6 @@ $('simpan').onclick = async () => {
     status.textContent = 'Gagal menyimpan: ' + e.message;
   }
   tombol.forEach(b => b.disabled = false);
-  $('file').disabled = false;
   if (berhasil) {
     $('nama').value = '';
     ulang();
@@ -212,10 +193,8 @@ def index():
 
 @app.route("/upload", methods=["POST"])
 def upload():
-    if not (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN and UPLOAD_PIN):
+    if not (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN):
         return gagal("Environment Variables belum lengkap.", 500)
-    if not hmac.compare_digest(request.form.get("pin", "").encode(), UPLOAD_PIN.encode()):
-        return gagal("PIN salah.", 401)
     f = request.files.get("file")
     if not f:
         return gagal("Foto tidak ditemukan.", 422)
