@@ -91,12 +91,8 @@ main.page-in { animation:page-in .28s ease both; }
 .masuk form input { background:var(--bg); }
 [role="alert"] { padding:12px 18px; border-radius:16px; background:var(--tint); color:var(--tint-ink); font-weight:600; }
 
-/* Latar ikon aset di halaman Masuk */
-.latar { position:fixed; inset:66px 0 0; z-index:-1; display:grid; grid-template-columns:repeat(auto-fill, minmax(clamp(78px, 9vw, 130px), 1fr)); grid-auto-rows:clamp(88px, 10vw, 136px); place-items:center; align-content:start; overflow:hidden; pointer-events:none; color:var(--ink); opacity:.13; }
-.latar svg { width:52%; aspect-ratio:1; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; transform:rotate(-12deg); }
-.latar svg:nth-of-type(3n) { transform:rotate(10deg) translate(10%, 14%); }
-.latar svg:nth-of-type(4n+1) { transform:rotate(18deg) translate(-12%, -8%); }
-.latar svg:nth-of-type(5n) { transform:rotate(-20deg) translate(8%, -12%); }
+/* Latar ikon aset di halaman Masuk (acak, gaya latar chat) */
+.latar { position:fixed; top:66px; left:0; width:100%; height:calc(100% - 66px); z-index:-1; pointer-events:none; color:var(--ink); fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; opacity:.13; }
 
 /* Panduan */
 .langkah { margin:0 0 20px; padding:0 0 0 1.4em; background:var(--card); }
