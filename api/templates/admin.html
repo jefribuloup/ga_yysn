@@ -1,6 +1,5 @@
-{% extends "base.html" %}
-{% block title %}Admin{% endblock %}
-{% block isi %}
+{% extends "admin_base.html" %}
+{% block konten %}
 <h1>Akun Google Drive</h1>
 {% for p in get_flashed_messages() %}<div class="kartu" role="alert">{{ p }}</div>{% endfor %}
 
@@ -8,7 +7,7 @@
 <div class="kartu">
   <strong>{{ a.email }}</strong>
   <span>{{ 'Utama' if a.peran == 'utama' else 'Backup' }}, {{ 'aktif' if a.aktif == '1' else 'nonaktif' }}</span>
-  <form method="post" action="{{ url_for('ubah_akun', id=a.id) }}" class="panel">
+  <form method="post" action="{{ url_for('ubah_akun', id=a.id) }}" class="panel" data-ajax>
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input name="folder_id" value="{{ a.folder_id }}" placeholder="ID folder (kosong = My Drive)" aria-label="ID folder">
     <div class="baris">
@@ -36,10 +35,4 @@
   </form>
 </div>
 
-<h1 style="margin-top:24px">Unggahan terakhir</h1>
-{% for u in riwayat %}
-<div class="kartu"><strong>{{ u[2] }}</strong><span>{{ u[1] }}, {{ u[0] }}</span><span>{{ u[3] }}</span></div>
-{% else %}
-<p>Belum ada unggahan.</p>
-{% endfor %}
 {% endblock %}
