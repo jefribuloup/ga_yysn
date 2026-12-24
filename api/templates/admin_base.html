@@ -4,12 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Admin | Aplikasi Aset</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='admin.css', v=1) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css', v=2) }}">
 </head>
 <body>
 {% block nav %}
 <header class="nav-admin">
-  <div class="judul">Aplikasi Aset · Admin</div>
+  <div class="judul">
+    <span>Aplikasi Aset · Admin</span>
+    <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Keluar</button></form>
+  </div>
   <nav class="tab">
     <a data-nav href="{{ url_for('admin') }}" {% if request.path == url_for('admin') %}aria-current="page"{% endif %}>Akun Drive</a>
     <a data-nav href="{{ url_for('pengguna') }}" {% if request.path == url_for('pengguna') %}aria-current="page"{% endif %}>Pengguna</a>
