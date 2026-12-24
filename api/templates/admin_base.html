@@ -15,6 +15,7 @@
 </style>
 <nav class="nav-admin">
   <a data-nav href="{{ url_for('admin') }}" {% if request.path == url_for('admin') %}aria-current="page"{% endif %}>Akun Drive</a>
+  <a data-nav href="{{ url_for('pengguna') }}" {% if request.path == url_for('pengguna') %}aria-current="page"{% endif %}>Pengguna</a>
   <a data-nav href="{{ url_for('riwayat') }}" {% if request.path == url_for('riwayat') %}aria-current="page"{% endif %}>Riwayat</a>
   <a href="{{ url_for('index') }}">Ambil foto</a>
   <div class="muat" role="progressbar" aria-label="Memuat halaman"></div>
