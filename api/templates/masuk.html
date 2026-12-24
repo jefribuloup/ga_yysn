@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block isi %}
+<h1>Masuk</h1>
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="username" placeholder="Username" autocomplete="username" autocapitalize="none" required>
+  <input type="password" name="password" placeholder="Kata sandi" autocomplete="current-password" required>
+  <button class="utama">Masuk</button>
+  {% for p in get_flashed_messages() %}<div role="alert">{{ p }}</div>{% endfor %}
+</form>
+{% endblock %}
