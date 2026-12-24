@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block nav %}
+<style>
+  body { justify-content:flex-start; }
+  .nav-admin { position:sticky; top:0; z-index:5; justify-content:flex-start; flex-wrap:wrap; background:var(--bg); padding:10px 0 0; }
+  .nav-admin a { padding:8px 4px; text-decoration:none; border-bottom:3px solid transparent; }
+  .nav-admin a[aria-current="page"] { border-color:var(--accent); font-weight:600; }
+  .muat { flex-basis:100%; height:3px; overflow:hidden; background:var(--line); visibility:hidden; }
+  .muat::after { content:""; display:block; width:40%; height:100%; background:var(--accent); animation:geser 1s ease-in-out infinite; }
+  .sibuk .muat { visibility:visible; }
+  .sibuk #konten { opacity:.55; pointer-events:none; }
+  @keyframes geser { from { transform:translateX(-100%); } to { transform:translateX(250%); } }
+  @media (prefers-reduced-motion:reduce) { .muat::after { animation:none; width:100%; } }
+</style>
+<nav class="nav-admin">
+  <a data-nav href="{{ url_for('admin') }}" {% if request.path == url_for('admin') %}aria-current="page"{% endif %}>Akun Drive</a>
+  <a data-nav href="{{ url_for('riwayat') }}" {% if request.path == url_for('riwayat') %}aria-current="page"{% endif %}>Riwayat</a>
+  <a href="{{ url_for('index') }}">Ambil foto</a>
+  <div class="muat" role="progressbar" aria-label="Memuat halaman"></div>
+</nav>
+{% endblock %}
+{% block isi %}
+<div id="konten" aria-live="polite">{% block konten %}{% endblock %}</div>
+{% endblock %}
+{% block skrip %}
+<script>
+let sibuk = false;
+
+function atur(nilai) {
+  sibuk = nilai;
+  document.body.classList.toggle('sibuk', nilai);
+}
+
+// Ambil halaman lewat fetch, lalu ganti isinya saja
+async function muat(url, opsi, riwayat) {
+  if (sibuk) return;
+  atur(true);
+  try {
+    const res = await fetch(url, opsi);
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const baru = doc.getElementById('konten');
+    if (!baru) { location.href = res.url; return; }   // sesi habis atau error
+    document.getElementById('konten').replaceWith(baru);
+    const path = new URL(res.url).pathname;
+    document.querySelectorAll('.nav-admin a[data-nav]').forEach(a => {
+      if (a.pathname === path) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    if (riwayat && path !== location.pathname) history.pushState(null, '', path);
+    window.scrollTo(0, 0);
+  } catch (e) {
+    alert('Gagal memuat. Periksa koneksi Anda.');
+  } finally {
+    atur(false);
+  }
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-nav]');
+  if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  muat(a.href, {}, true);
+});
+
+document.addEventListener('submit', e => {
+  const form = e.target;
+  if (!form.hasAttribute('data-ajax')) return;
+  e.preventDefault();
+  const fd = new FormData(form);
+  const tombol = e.submitter || form.querySelector('[name="aksi"]');
+  if (tombol && tombol.name) fd.append(tombol.name, tombol.value);
+  muat(form.action, { method: 'POST', body: fd }, true);
+});
+
+window.addEventListener('popstate', () => {
+  if (sibuk) { location.reload(); return; }
+  muat(location.href, {}, false);
+});
+</script>
+{% endblock %}
