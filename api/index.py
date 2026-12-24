@@ -142,10 +142,22 @@ def folder_unit(s, induk: str, unit: str) -> str:
         "mimeType": "application/vnd.google-apps.folder"}, timeout=30), "Drive buat folder")["id"]
 
 
-def unggah(token: str, induk: str, nama_file: str, data: bytes, unit: str):
+def siapkan_tujuan(token: str, induk: str, unit: str):
+    """Return (sesi, ID folder unit) untuk satu akun."""
     s = sesi(token)
-    meta = {"name": nama_file, "mimeType": "image/jpeg",
-            "parents": [folder_unit(s, induk or "root", unit)]}
+    return s, folder_unit(s, induk or "root", unit)
+
+
+def sudah_ada(s, folder: str, nama_file: str) -> bool:
+    q = f"name = '{nama_file}' and '{folder}' in parents and trashed = false"
+    data = cek(s.get(f"{DRIVE}/files", params={
+        "q": q, "fields": "files(id)", "supportsAllDrives": "true",
+        "includeItemsFromAllDrives": "true"}, timeout=30), "Drive cek nama")
+    return bool(data.get("files"))
+
+
+def unggah(s, folder: str, nama_file: str, data: bytes):
+    meta = {"name": nama_file, "mimeType": "image/jpeg", "parents": [folder]}
     batas = "foto_boundary_7f3a9c"
     body = (
         f"--{batas}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
@@ -193,9 +205,11 @@ def upload():
     if unit not in UNIT:
         return gagal("Pilih unit terlebih dahulu.", 422)
 
-    nama = re.sub(r"[^A-Za-z0-9._-]", "_", request.form.get("nama", "").strip())[:60] or "foto"
+    nama = re.sub(r"\.jpe?g$", "", request.form.get("nama", "").strip(), flags=re.I).strip()
+    if not re.fullmatch(r"[A-Za-z0-9 ._()-]{1,60}", nama):
+        return gagal("Isi nama file (huruf, angka, spasi, titik, - _ atau kurung; maks. 60).", 422)
     waktu = datetime.now(WITA)
-    nama_file = f"{waktu:%Y%m%d-%H%M%S}-{nama}.jpg"
+    nama_file = f"{nama}.jpg"
     try:
         db = siapkan_db() if SPREADSHEET_ID else None
         tujuan = daftar_tujuan(db)
@@ -203,10 +217,21 @@ def upload():
         logging.exception("Database gagal dibaca")
         return gagal("Database gagal dibaca. Cek log Vercel.", 500)
 
-    hasil, sukses = [], 0
+    # Periksa nama di semua akun dulu, baru unggah
+    hasil, siap, sukses = [], [], 0
     for email, token, folder in tujuan:
         try:
-            unggah(token(), folder, nama_file, data, unit)
+            drive, fid = siapkan_tujuan(token(), folder, unit)
+            if sudah_ada(drive, fid, nama_file):
+                return gagal(f"Nama {nama_file} sudah dipakai di unit ini.", 409)
+            siap.append((email, drive, fid))
+        except Exception:
+            logging.exception("Akun gagal diakses: %s", email)
+            hasil.append(f"{email}: GAGAL")
+
+    for email, drive, fid in siap:
+        try:
+            unggah(drive, fid, nama_file, data)
             sukses += 1
             hasil.append(f"{email}: OK")
         except Exception:
