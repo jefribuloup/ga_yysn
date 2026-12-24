@@ -46,7 +46,7 @@ function tampilkanGalat(form, pesan) {
     form.append(kotak);
   }
   kotak.textContent = pesan;
-  const nama = /jabatan sudah|jabatan, dan unit/i.test(pesan) ? 'jabatan'
+  const nama = /username/i.test(pesan) ? 'username' : /jabatan, dan unit/i.test(pesan) ? 'jabatan'
     : /kata sandi/i.test(pesan) ? 'password' : /folder|ID /.test(pesan) ? 'folder_id' : null;
   const isian = nama && form.querySelector('[name="' + nama + '"]');
   if (isian) { isian.setAttribute('aria-invalid', 'true'); isian.focus(); }
