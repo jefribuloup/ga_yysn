@@ -275,17 +275,30 @@ def logout():
 @app.route("/admin")
 @wajib_admin
 def admin():
-    akun, riwayat = [], []
+    akun = []
     try:
         if not SPREADSHEET_ID:
             raise RuntimeError("SPREADSHEET_ID belum diatur.")
         db = siapkan_db()
         akun = baca_akun(db)
-        riwayat = baca(db, "unggahan")[-10:][::-1]
     except Exception as e:
         logging.exception("Admin: database gagal")
         flash(f"Database gagal dibaca: {e}")
-    return render_template("admin.html", akun=akun, riwayat=riwayat)
+    return render_template("admin.html", akun=akun)
+
+
+@app.route("/admin/riwayat")
+@wajib_admin
+def riwayat():
+    data = []
+    try:
+        if not SPREADSHEET_ID:
+            raise RuntimeError("SPREADSHEET_ID belum diatur.")
+        data = baca(siapkan_db(), "unggahan")[-20:][::-1]
+    except Exception as e:
+        logging.exception("Riwayat: database gagal")
+        flash(f"Database gagal dibaca: {e}")
+    return render_template("riwayat.html", riwayat=data)
 
 
 @app.route("/admin/akun/<id>", methods=["POST"])
