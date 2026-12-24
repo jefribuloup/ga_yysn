@@ -1,0 +1,154 @@
+<script>
+// Dipasang setiap kali halaman foto ditampilkan; mengembalikan fungsi pembersih
+function pasangFoto() {
+  const $ = id => document.getElementById(id);
+  const video = $('video'), hasil = $('hasil'), status = $('status');
+  let stream = null, arah = 'environment', foto = null, hidup = true;
+
+  function matikanKamera() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+
+  async function nyalakanKamera() {
+    matikanKamera();
+    $('ambil').disabled = true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: arah, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+      if (!hidup) { matikanKamera(); return; }   // sudah pindah halaman
+      video.srcObject = stream;
+    } catch (e) {
+      status.textContent = 'Kamera tidak bisa dibuka. Izinkan akses kamera lalu muat ulang halaman.';
+    }
+  }
+  video.onloadedmetadata = () => { $('ambil').disabled = false; };
+
+  // Perkecil ke maks. 1920 px dan jadikan JPEG agar di bawah batas Vercel
+  function keJpeg(sumber, w, h) {
+    const skala = Math.min(1, 1920 / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * skala); c.height = Math.round(h * skala);
+    c.getContext('2d').drawImage(sumber, 0, 0, c.width, c.height);
+    return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+  }
+
+  function tampilkan(blob) {
+    foto = blob;
+    URL.revokeObjectURL(hasil.src);
+    hasil.src = URL.createObjectURL(blob);
+    hasil.hidden = false; video.hidden = true;
+    $('ambil').hidden = $('balik').hidden = true;
+    $('ulang').hidden = $('simpan').hidden = false; $('simpan').disabled = false;
+    status.textContent = '';
+    matikanKamera();
+  }
+
+  function ulang() {
+    foto = null;
+    hasil.hidden = true; video.hidden = false;
+    $('ambil').hidden = $('balik').hidden = false;
+    $('ulang').hidden = $('simpan').hidden = true; $('simpan').disabled = true;
+    nyalakanKamera();
+  }
+
+  $('ambil').onclick = async () => tampilkan(await keJpeg(video, video.videoWidth, video.videoHeight));
+  $('balik').onclick = () => { arah = arah === 'environment' ? 'user' : 'environment'; nyalakanKamera(); };
+  $('ulang').onclick = () => { status.textContent = ''; ulang(); };
+
+  $('simpan').onclick = async () => {
+    if (!foto) return;
+    if (!$('unit').value) {
+      status.textContent = 'Pilih unit terlebih dahulu.';
+      $('unit').focus();
+      return;
+    }
+    if (!$('nama').value.trim()) {
+      status.textContent = 'Isi nama file terlebih dahulu.';
+      $('nama').focus();
+      return;
+    }
+    const tombol = ['simpan', 'ulang'].map($);
+    tombol.forEach(b => b.disabled = true);
+    status.textContent = 'Menyimpan...';
+    const fd = new FormData();
+    fd.append('file', foto, 'foto.jpg');
+    fd.append('nama', $('nama').value);
+    fd.append('unit', $('unit').value);
+    fd.append('csrf', document.querySelector('.isi').dataset.csrf);
+    let berhasil = false, pesan = '';
+    try {
+      const res = await fetch('/upload', { method: 'POST', body: fd });
+      const j = await res.json();
+      if (res.status === 401) { location.href = '/login'; return; }
+      if (!j.success) throw new Error(j.error);
+      berhasil = true;
+      pesan = j.peringatan || 'Foto tersimpan di Google Drive.';
+    } catch (e) {
+      status.textContent = 'Gagal menyimpan: ' + e.message;
+    }
+    tombol.forEach(b => b.disabled = false);
+    if (berhasil) {
+      $('nama').value = '';
+      ulang();
+      status.textContent = pesan;
+    }
+  };
+
+  nyalakanKamera();
+
+  return () => { hidup = false; matikanKamera(); URL.revokeObjectURL(hasil.src); };
+}
+
+const halaman = document.getElementById('halaman');
+const menu = document.getElementById('menu'), burger = document.getElementById('burger');
+let bersihkan = null, urutan = 0;
+
+function bukaMenu(buka) {
+  menu.hidden = !buka;
+  burger.setAttribute('aria-expanded', buka);
+}
+
+function aktifkan() {
+  bersihkan = document.getElementById('video') ? pasangFoto() : null;
+  menu.querySelectorAll('a[data-spa]').forEach(a => {
+    if (a.pathname === location.pathname) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+}
+
+async function buka(url, catat) {
+  const ini = ++urutan;
+  bukaMenu(false);
+  halaman.classList.add('sibuk');
+  try {
+    const res = await fetch(url);
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    if (ini !== urutan) return;
+    if (!res.ok || !doc.getElementById('menu')) { location.href = res.url; return; }   // sesi habis
+    if (bersihkan) bersihkan();
+    if (catat) history.pushState(null, '', res.url);
+    halaman.innerHTML = doc.getElementById('halaman').innerHTML;
+    aktifkan();
+    window.scrollTo(0, 0);
+  } catch (e) {
+    alert('Gagal memuat. Periksa koneksi Anda.');
+  } finally {
+    if (ini === urutan) halaman.classList.remove('sibuk');
+  }
+}
+
+burger.onclick = () => bukaMenu(menu.hidden);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') bukaMenu(false); });
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-spa]');
+  if (a && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    if (a.pathname === location.pathname) bukaMenu(false); else buka(a.href, true);
+  } else if (!e.target.closest('.bar')) {
+    bukaMenu(false);
+  }
+});
+window.addEventListener('popstate', () => buka(location.href, false));
+aktifkan();
+</script>
