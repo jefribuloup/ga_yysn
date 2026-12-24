@@ -102,10 +102,12 @@ function pasangFoto() {
 
 const halaman = document.getElementById('halaman');
 const menu = document.getElementById('menu'), burger = document.getElementById('burger');
+const tirai = document.getElementById('tirai');
 let bersihkan = null, urutan = 0;
 
 function bukaMenu(buka) {
-  menu.hidden = !buka;
+  menu.hidden = tirai.hidden = !buka;
+  document.body.style.overflow = buka ? 'hidden' : '';
   burger.setAttribute('aria-expanded', buka);
 }
 
@@ -139,6 +141,7 @@ async function buka(url, catat) {
 }
 
 burger.onclick = () => bukaMenu(menu.hidden);
+tirai.onclick = document.getElementById('tutup').onclick = () => bukaMenu(false);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') bukaMenu(false); });
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-spa]');
