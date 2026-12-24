@@ -43,7 +43,7 @@
 </style>
 </head>
 <body>
-<nav><a href="{{ url_for('index') }}">Ambil foto</a><a href="{{ url_for('admin') }}">Admin</a></nav>
+{% block nav %}<nav><a href="{{ url_for('index') }}">Ambil foto</a><a href="{{ url_for('admin') }}">Admin</a></nav>{% endblock %}
 <main>
 {% block isi %}{% endblock %}
 </main>
