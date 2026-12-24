@@ -67,9 +67,11 @@ button:disabled { opacity:.5; cursor:default; }
 }
 
 /* Progress bar & preloader */
-.progress { position:absolute; left:0; right:0; bottom:-1px; height:3px; pointer-events:none; opacity:0; transition:opacity .3s; }
+.progress { position:absolute; left:0; right:0; bottom:-2px; height:4px; pointer-events:none; opacity:0; transition:opacity .3s; }
 .progress.is-active { opacity:1; }
-.progress span { display:block; height:100%; transform-origin:left; transform:scaleX(0); background:linear-gradient(90deg, #A8821B, #F0D584); transition:transform .25s ease-out; }
+.progress span { display:block; position:relative; overflow:hidden; height:100%; transform-origin:left; transform:scaleX(0); will-change:transform; border-radius:0 4px 4px 0; background:#22D3EE; box-shadow:0 0 10px #22D3EE; }
+.progress span::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgb(255 255 255 / .85), transparent); transform:translateX(-100%); animation:kilau 1.1s linear infinite; }
+@keyframes kilau { to { transform:translateX(100%); } }
 .preloader { position:fixed; inset:0; z-index:15; display:none; align-items:center; justify-content:center; background:var(--bg); transition:opacity .35s, visibility .35s; }
 .is-loading .preloader { display:flex; }
 .preloader.is-hiding { opacity:0; visibility:hidden; }
