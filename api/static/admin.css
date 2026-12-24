@@ -15,6 +15,8 @@ label input[type="checkbox"] { width:auto; min-height:0; margin-right:8px; }
 /* Navbar admin */
 .nav-admin { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1.5px solid var(--line); }
 .judul { background:#1d2547; color:#fff; font-weight:700; padding:calc(12px + env(safe-area-inset-top)) max(16px, calc((100% - 960px) / 2)) 12px; }
+.judul { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.judul button { width:auto; min-height:40px; background:transparent; color:#fff; border-color:rgb(255 255 255 / .6); }
 .tab { display:flex; gap:20px; overflow-x:auto; white-space:nowrap; padding:0 max(16px, calc((100% - 960px) / 2)); }
 .tab a { color:var(--fg); text-decoration:none; padding:11px 0 8px; border-bottom:3px solid transparent; }
 .tab a[aria-current="page"] { border-color:var(--link); color:var(--link); font-weight:700; }
