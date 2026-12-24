@@ -4,8 +4,8 @@
 {% for p in get_flashed_messages() %}<div class="kartu" role="alert">{{ p }}</div>{% endfor %}
 
 {% macro isian(u) %}
-<input name="nama" value="{{ u.nama if u }}" placeholder="Nama lengkap" aria-label="Nama lengkap" required>
-<input name="jabatan" value="{{ u.jabatan if u }}" placeholder="Jabatan" aria-label="Jabatan" required>
+<input name="nama" value="{{ u.nama if u }}" placeholder="Nama pejabat saat ini" aria-label="Nama pejabat saat ini" required>
+<input name="jabatan" value="{{ u.jabatan if u }}" placeholder="Jabatan (unik), untuk login" aria-label="Jabatan" required>
 <select name="unit" aria-label="Unit" required>
   {% for x in pilihan %}<option {% if u and u.unit == x %}selected{% endif %}>{{ x }}</option>{% endfor %}
 </select>
@@ -13,8 +13,7 @@
 
 <form method="post" action="{{ url_for('pengguna') }}" class="kartu" data-ajax>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <strong>Tambah pengguna</strong>
-  <input name="username" placeholder="Username" autocapitalize="none" autocomplete="off" required>
+  <strong>Tambah akun jabatan</strong>
   <input type="password" name="password" placeholder="Kata sandi (min. 8)" autocomplete="new-password" required>
   {{ isian(none) }}
   <button class="utama" name="aksi" value="tambah">Tambah</button>
@@ -23,8 +22,8 @@
 {% for u in daftar %}
 <form method="post" action="{{ url_for('pengguna') }}" class="kartu" data-ajax>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="username" value="{{ u.username }}">
-  <strong>{{ u.username }} ({{ 'aktif' if u.aktif == '1' else 'nonaktif' }})</strong>
+  <input type="hidden" name="id" value="{{ u.username }}">
+  <strong>{{ u.jabatan }} ({{ 'aktif' if u.aktif == '1' else 'nonaktif' }})</strong>
   {{ isian(u) }}
   <input type="password" name="password" placeholder="Kata sandi baru (opsional)" autocomplete="new-password">
   <div class="baris">
