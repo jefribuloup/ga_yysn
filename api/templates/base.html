@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{% block title %}Foto ke Drive{% endblock %}</title>
+<title>{% block title %}Aplikasi Aset{% endblock %}</title>
 <style>
   :root { color-scheme: light dark; --bg:#eef1f4; --card:#fff; --fg:#14202b; --line:#c4ced7; --accent:#0b6e5f; }
   @media (prefers-color-scheme: dark) { :root { --bg:#10181f; --card:#18232c; --fg:#e8eef3; --line:#33424f; --accent:#178a76; } }
@@ -43,27 +43,36 @@
   body { justify-content:flex-start; }
   .bar { width:100%; max-width:1080px; display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; padding-bottom:10px; border-bottom:1.5px solid var(--line); }
   .merek { color:inherit; text-decoration:none; font-weight:700; font-size:18px; }
-  .bar .bantu { width:auto; min-height:44px; }
-  dialog { width:min(90vw, 380px); border:1.5px solid var(--line); border-radius:14px; background:var(--card); color:var(--fg); }
-  dialog::backdrop { background:rgb(0 0 0 / .55); }
+  .bar { position:relative; }
+  .bar .burger { width:48px; padding:12px; display:flex; flex-direction:column; justify-content:center; gap:5px; }
+  .burger span { display:block; height:2px; background:currentColor; border-radius:2px; }
+  #menu { position:absolute; right:0; top:100%; z-index:20; width:min(80vw, 280px); margin:0; display:flex; flex-direction:column; gap:4px; padding:12px; background:var(--card); border:1.5px solid var(--line); border-radius:12px; box-shadow:0 8px 24px rgb(0 0 0 / .25); }
+  #menu[hidden] { display:none; }
+  #menu p { margin:0 0 8px; font-size:14px; }
+  #menu a { color:inherit; text-decoration:none; padding:12px; border-radius:8px; }
+  #menu a[aria-current="page"] { background:var(--accent); color:#fff; }
+  #halaman.sibuk { opacity:.5; pointer-events:none; }
 </style>
 {% block gaya %}{% endblock %}
 </head>
 <body>
 {% block nav %}
 <header class="bar">
-  <a class="merek" href="{{ url_for('index') }}"><span aria-hidden="true">📷</span> Foto Bosowa</a>
-  <button type="button" class="bantu" onclick="document.getElementById('panduan').showModal()">Panduan</button>
+  <span class="merek">Aplikasi Aset</span>
+  {% if session.get('user') %}
+  <button type="button" id="burger" class="burger" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+  <nav id="menu" hidden>
+    <p><b>{{ session.user.nama }}</b><br>{{ session.user.jabatan }}, {{ session.user.unit }}</p>
+    <a data-spa href="{{ url_for('index') }}">Beranda</a>
+    <a data-spa href="{{ url_for('panduan') }}">Panduan</a>
+    <form method="post" action="{{ url_for('keluar') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Keluar</button></form>
+  </nav>
+  {% endif %}
 </header>
-<dialog id="panduan" aria-labelledby="judul-panduan">
-  <h2 id="judul-panduan">Cara menyimpan foto</h2>
-  <ol><li>Pilih unit dan isi nama file.</li><li>Ketuk <b>Ambil foto</b>.</li><li>Periksa hasilnya, lalu ketuk <b>Simpan</b>.</li></ol>
-  <form method="dialog"><button class="utama">Mengerti</button></form>
-</dialog>
 {% endblock %}
-<main>
+<main id="halaman">
 {% block isi %}{% endblock %}
 </main>
-{% block skrip %}{% endblock %}
+{% block skrip %}{% if session.get("user") %}{% include "_skrip.html" %}{% endif %}{% endblock %}
 </body>
 </html>
