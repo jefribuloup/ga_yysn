@@ -8,7 +8,8 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 - Subfolder per unit di setiap akun
 - Nama file sesuai isian (`16712` menjadi `16712.jpg`); nama ganda dalam satu unit ditolak
 - Foto disalin ke semua akun aktif (utama dan backup)
-- Halaman admin `/admin`: hubungkan akun, atur ID folder, riwayat unggahan
+- Login per pengguna (nama, jabatan, unit); menu burger berisi Beranda, Panduan, Keluar
+- Halaman admin `/admin`: kelola pengguna, hubungkan akun, atur ID folder, riwayat unggahan
 - Navigasi admin tanpa reload dengan preloader di bawah navbar
 - Database: Google Spreadsheet (token akun terenkripsi)
 
@@ -18,7 +19,8 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 .
 ├── api/
 │   ├── index.py
-│   └── templates/  base.html, foto.html, login.html, admin_base.html, admin.html, riwayat.html
+│   └── templates/  base.html, foto.html, _skrip.html, panduan.html, masuk.html,
+│                   login.html, admin_base.html, admin.html, pengguna.html, riwayat.html
 ├── requirements.txt
 ├── vercel.json
 └── README.md
@@ -51,8 +53,12 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 2. Klik **Hubungkan akun Google**. Akun pertama menjadi **utama**, berikutnya **backup**.
 3. Isi **ID folder** tiap akun, klik **Simpan folder**.
 
+## Pengguna
+
+Di `/admin` > **Pengguna**, buat akun untuk tiap orang. Pilih unit `Semua unit` bila orang itu boleh memilih unit sendiri. Jangan mengetik kata sandi langsung di spreadsheet, karena yang disimpan adalah hasil *hash*.
+
 ## Catatan Keamanan
 
 - Jangan bagikan spreadsheet database ke orang lain.
-- Halaman foto tanpa PIN: siapa pun yang tahu URL-nya bisa mengunggah.
-- Belum ada pembatasan percobaan login admin.
+- Unggah hanya bisa setelah login.
+- Belum ada pembatasan percobaan login.
