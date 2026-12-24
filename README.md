@@ -6,6 +6,7 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 
 - Ambil foto dari kamera, diperkecil otomatis (maks. 1920 px, JPEG)
 - Subfolder per unit di setiap akun
+- Nama file sesuai isian (`16712` menjadi `16712.jpg`); nama ganda dalam satu unit ditolak
 - Foto disalin ke semua akun aktif (utama dan backup)
 - Halaman admin `/admin`: hubungkan akun, atur ID folder, riwayat unggahan
 - Navigasi admin tanpa reload dengan preloader di bawah navbar
