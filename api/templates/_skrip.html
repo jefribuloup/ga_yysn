@@ -80,7 +80,7 @@ function pasangFoto() {
     try {
       const res = await fetch('/upload', { method: 'POST', body: fd });
       const j = await res.json();
-      if (res.status === 401) { location.href = '/login'; return; }
+      if (res.status === 401) { buka('/login', { riwayat: 'ganti' }); return; }
       if (!j.success) throw new Error(j.error);
       berhasil = true;
       pesan = j.peringatan || 'Foto tersimpan di Google Drive.';
@@ -101,37 +101,52 @@ function pasangFoto() {
 }
 
 const halaman = document.getElementById('halaman');
-const header = document.querySelector('.bar'), burger = document.getElementById('burger');
-const menu = document.getElementById('menu');
-let bersihkan = null, urutan = 0;
+const header = document.querySelector('.bar'), tema = document.getElementById('tema');
+let bersihkan = null, urutan = 0, mengirim = false;
 
 function bukaMenu(buka) {
   header.classList.toggle('is-open', buka);
-  burger.setAttribute('aria-expanded', buka);
+  document.getElementById('burger')?.setAttribute('aria-expanded', buka);
 }
 
 function aktifkan() {
   bersihkan = document.getElementById('video') ? pasangFoto() : null;
-  menu.querySelectorAll('a[data-spa]').forEach(a => {
+  document.querySelectorAll('#menu a[data-spa]').forEach(a => {
     if (a.pathname === location.pathname) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
 }
 
-async function buka(url, catat) {
+// Menu dan burger hanya ada saat login, jadi ikut diperbarui
+function gantiMenu(doc) {
+  document.getElementById('menu')?.remove();
+  document.getElementById('burger')?.remove();
+  const menu = doc.getElementById('menu'), burger = doc.getElementById('burger');
+  if (menu) tema.before(menu);
+  if (burger) tema.after(burger);
+}
+
+// Ambil halaman lewat fetch lalu ganti isinya, tanpa reload
+// riwayat: 'tambah' (pindah menu), 'ganti' (masuk/keluar), atau kosong (tombol kembali)
+async function buka(url, { opsi, riwayat } = {}) {
   const ini = ++urutan;
   bukaMenu(false);
   preloader.start();
   halaman.classList.remove('page-in');
   halaman.classList.add('page-out');
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, opsi);
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
     if (ini !== urutan) return;
-    if (!res.ok || !doc.getElementById('menu')) { location.href = res.url; return; }   // sesi habis
+    const isi = doc.getElementById('halaman');
+    if (!res.ok || !isi) throw new Error(res.status);
     if (bersihkan) bersihkan();
-    if (catat) history.pushState(null, '', res.url);
-    halaman.innerHTML = doc.getElementById('halaman').innerHTML;
+    const path = new URL(res.url).pathname;
+    if (riwayat === 'tambah') history.pushState(null, '', path);
+    else if (riwayat === 'ganti' || path !== location.pathname) history.replaceState(null, '', path);
+    gantiMenu(doc);
+    halaman.innerHTML = isi.innerHTML;
+    document.title = doc.title;
     halaman.classList.add('page-in');
     aktifkan();
     window.scrollTo(0, 0);
@@ -143,19 +158,29 @@ async function buka(url, catat) {
   }
 }
 
-burger.onclick = () => bukaMenu(!header.classList.contains('is-open'));
+// Form Masuk dan Keluar
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (mengirim) return;
+  mengirim = true;
+  const form = e.target;
+  await buka(form.action, { opsi: { method: 'POST', body: new FormData(form) }, riwayat: 'ganti' });
+  mengirim = false;
+});
+
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && header.classList.contains('is-open')) { bukaMenu(false); burger.focus(); }
+  if (e.key === 'Escape' && header.classList.contains('is-open')) { bukaMenu(false); document.getElementById('burger').focus(); }
 });
 document.addEventListener('click', e => {
+  if (e.target.closest('#burger')) return bukaMenu(!header.classList.contains('is-open'));
   const a = e.target.closest('a[data-spa]');
   if (a && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
     e.preventDefault();
-    if (a.pathname === location.pathname) bukaMenu(false); else buka(a.href, true);
+    if (a.pathname === location.pathname) bukaMenu(false); else buka(a.href, { riwayat: 'tambah' });
   } else if (!e.target.closest('.bar')) {
     bukaMenu(false);
   }
 });
-window.addEventListener('popstate', () => buka(location.href, false));
+window.addEventListener('popstate', () => buka(location.href));
 aktifkan();
 </script>
