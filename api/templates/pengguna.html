@@ -1,0 +1,37 @@
+{% extends "admin_base.html" %}
+{% block konten %}
+<h1>Pengguna</h1>
+{% for p in get_flashed_messages() %}<div class="kartu" role="alert">{{ p }}</div>{% endfor %}
+
+{% macro isian(u) %}
+<input name="nama" value="{{ u.nama if u }}" placeholder="Nama lengkap" aria-label="Nama lengkap" required>
+<input name="jabatan" value="{{ u.jabatan if u }}" placeholder="Jabatan" aria-label="Jabatan" required>
+<select name="unit" aria-label="Unit" required>
+  {% for x in pilihan %}<option {% if u and u.unit == x %}selected{% endif %}>{{ x }}</option>{% endfor %}
+</select>
+{% endmacro %}
+
+<form method="post" action="{{ url_for('pengguna') }}" class="kartu" data-ajax>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <strong>Tambah pengguna</strong>
+  <input name="username" placeholder="Username" autocapitalize="none" autocomplete="off" required>
+  <input type="password" name="password" placeholder="Kata sandi (min. 8)" autocomplete="new-password" required>
+  {{ isian(none) }}
+  <button class="utama" name="aksi" value="tambah">Tambah</button>
+</form>
+
+{% for u in daftar %}
+<form method="post" action="{{ url_for('pengguna') }}" class="kartu" data-ajax>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="username" value="{{ u.username }}">
+  <strong>{{ u.username }} ({{ 'aktif' if u.aktif == '1' else 'nonaktif' }})</strong>
+  {{ isian(u) }}
+  <input type="password" name="password" placeholder="Kata sandi baru (opsional)" autocomplete="new-password">
+  <div class="baris">
+    <button class="utama" name="aksi" value="simpan">Simpan</button>
+    <button name="aksi" value="aktif">{{ 'Nonaktifkan' if u.aktif == '1' else 'Aktifkan' }}</button>
+    <button name="aksi" value="hapus">Hapus</button>
+  </div>
+</form>
+{% endfor %}
+{% endblock %}
