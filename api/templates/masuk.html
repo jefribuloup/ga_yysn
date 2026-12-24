@@ -1,17 +1,22 @@
 {% extends "base.html" %}
 {% block isi %}
+<div class="latar" aria-hidden="true">
+  <svg viewBox="0 0 48 48"><path d="M5 17h38M8 17v22M40 17v22M26 17v13h14M31 24h4"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M15 6h18v18H15zM12 29h24M14 29l-2 13M34 29l2 13M24 24v5"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M9 39l3-10L32 9l7 7-20 20zM28 13l7 7M9 39l10-3"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M6 32L32 6l10 10-26 26zM13 25l4 4M19 19l6 6M25 13l4 4"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M12 5h17l9 9v29H12zM29 5v9h9M18 23h14M18 30h14M18 37h8"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M11 11h26v21H11zM5 37h38l-3-5H8z"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M15 6h18v18H15zM12 29h24M14 29l-2 13M34 29l2 13M24 24v5"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M12 5h17l9 9v29H12zM29 5v9h9M18 23h14M18 30h14M18 37h8"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M5 17h38M8 17v22M40 17v22M26 17v13h14M31 24h4"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M9 39l3-10L32 9l7 7-20 20zM28 13l7 7M9 39l10-3"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M11 11h26v21H11zM5 37h38l-3-5H8z"/></svg>
+  <svg viewBox="0 0 48 48"><path d="M6 32L32 6l10 10-26 26zM13 25l4 4M19 19l6 6M25 13l4 4"/></svg>
+</div>
 <div class="masuk">
   <h1>Masuk</h1>
   <p class="lead">Gunakan akun dari admin.</p>
-  <div class="rak" role="group" aria-label="Contoh barang aset">
-    <button type="button" data-nama="Meja" aria-label="Meja" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 17h38M8 17v22M40 17v22M26 17v13h14M31 24h4"/></svg></button>
-    <button type="button" data-nama="Kursi" aria-label="Kursi" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 6h18v18H15zM12 29h24M14 29l-2 13M34 29l2 13M24 24v5"/></svg></button>
-    <button type="button" data-nama="Pulpen" aria-label="Pulpen" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 39l3-10L32 9l7 7-20 20zM28 13l7 7M9 39l10-3"/></svg></button>
-    <button type="button" data-nama="Penggaris" aria-label="Penggaris" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 32L32 6l10 10-26 26zM13 25l4 4M19 19l6 6M25 13l4 4"/></svg></button>
-    <button type="button" data-nama="Kertas" aria-label="Kertas" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 5h17l9 9v29H12zM29 5v9h9M18 23h14M18 30h14M18 37h8"/></svg></button>
-    <button type="button" data-nama="Laptop" aria-label="Laptop" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 11h26v21H11zM5 37h38l-3-5H8z"/></svg></button>
-  </div>
-  <p class="rak-nama" id="rak-nama" aria-live="polite">Sentuh ikon untuk melihat namanya.</p>
   <form method="post" class="panel">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input name="username" value="{{ username }}" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="none" required>
@@ -20,14 +25,4 @@
     {% for p in get_flashed_messages() %}<div role="alert">{{ p }}</div>{% endfor %}
   </form>
 </div>
-<script>
-document.querySelector('.rak').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  document.querySelectorAll('.rak button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  document.getElementById('rak-nama').textContent = b.dataset.nama;
-  const g = b.firstElementChild;
-  g.classList.remove('goyang'); void g.getBoundingClientRect(); g.classList.add('goyang');
-});
-</script>
 {% endblock %}
