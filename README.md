@@ -8,6 +8,7 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 - Subfolder per unit di setiap akun
 - Foto disalin ke semua akun aktif (utama dan backup)
 - Halaman admin `/admin`: hubungkan akun, atur ID folder, riwayat unggahan
+- Navigasi admin tanpa reload dengan preloader di bawah navbar
 - Database: Google Spreadsheet (token akun terenkripsi)
 
 ## Struktur
@@ -16,7 +17,7 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 .
 ├── api/
 │   ├── index.py
-│   └── templates/  base.html, foto.html, login.html, admin.html
+│   └── templates/  base.html, foto.html, login.html, admin_base.html, admin.html, riwayat.html
 ├── requirements.txt
 ├── vercel.json
 └── README.md
