@@ -29,10 +29,6 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="utama">Hubungkan akun Google</button>
   </form>
-  <form method="post" action="{{ url_for('logout') }}">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button>Keluar</button>
-  </form>
 </div>
 
 {% endblock %}
