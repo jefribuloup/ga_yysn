@@ -91,8 +91,27 @@ main.page-in { animation:page-in .28s ease both; }
 .masuk form input { background:var(--bg); }
 [role="alert"] { padding:12px 18px; border-radius:16px; background:var(--tint); color:var(--tint-ink); font-weight:600; }
 
-/* Latar ikon aset di halaman Masuk (acak, gaya latar chat) */
-.latar { position:fixed; top:66px; left:0; width:100%; height:calc(100% - 66px); z-index:-1; pointer-events:none; color:var(--ink); fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; opacity:.13; }
+/* Latar ikon aset di halaman Masuk */
+.latar { position:fixed; inset:66px 0 0; z-index:-1; overflow:hidden; pointer-events:none; color:var(--ink); opacity:.14; }
+.latar svg { position:absolute; width:clamp(48px, 7vw, 100px); aspect-ratio:1; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; }
+.latar svg:nth-child(1) { left:5%; top:3%; transform:rotate(-12deg); }
+.latar svg:nth-child(2) { left:72%; top:6%; transform:rotate(10deg); }
+.latar svg:nth-child(3) { left:40%; top:13%; transform:rotate(25deg); }
+.latar svg:nth-child(4) { left:84%; top:30%; transform:rotate(-20deg); }
+.latar svg:nth-child(5) { left:3%; top:34%; transform:rotate(14deg); }
+.latar svg:nth-child(6) { left:14%; top:62%; transform:rotate(-8deg); }
+.latar svg:nth-child(7) { left:78%; top:57%; transform:rotate(12deg); }
+.latar svg:nth-child(8) { left:45%; top:70%; transform:rotate(-15deg); }
+.latar svg:nth-child(9) { left:8%; top:85%; transform:rotate(9deg); }
+.latar svg:nth-child(10) { left:68%; top:82%; transform:rotate(-25deg); }
+.latar svg:nth-child(11) { left:36%; top:90%; transform:rotate(18deg); }
+.latar svg:nth-child(12) { left:88%; top:88%; transform:rotate(-6deg); }
+.latar svg:nth-child(13) { left:56%; top:2%; transform:rotate(-10deg); }
+.latar svg:nth-child(14) { left:20%; top:19%; transform:rotate(16deg); }
+.latar svg:nth-child(15) { left:90%; top:11%; transform:rotate(-18deg); }
+.latar svg:nth-child(16) { left:18%; top:44%; transform:rotate(-22deg); }
+.latar svg:nth-child(17) { left:29%; top:76%; transform:rotate(11deg); }
+.latar svg:nth-child(18) { left:53%; top:85%; transform:rotate(-9deg); }
 
 /* Panduan */
 .langkah { margin:0 0 20px; padding:0 0 0 1.4em; background:var(--card); }
