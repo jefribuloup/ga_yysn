@@ -8,7 +8,7 @@ Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke 
 - Subfolder per unit di setiap akun
 - Nama file sesuai isian (`16712` menjadi `16712.jpg`); nama ganda dalam satu unit ditolak
 - Foto disalin ke semua akun aktif (utama dan backup)
-- Login dengan username + kata sandi (dibuat admin); menu burger berisi Beranda, Panduan, Keluar
+- Login dengan username + kata sandi (dibuat admin); menu (burger di ponsel) berisi Beranda, Panduan, Keluar; tema terang/gelap dan preloader
 - Halaman admin `/admin`: kelola pengguna, hubungkan akun, atur ID folder, riwayat unggahan
 - Navigasi admin tanpa reload dengan preloader di bawah navbar
 - Database: Google Spreadsheet (token akun terenkripsi)

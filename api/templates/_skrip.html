@@ -101,13 +101,12 @@ function pasangFoto() {
 }
 
 const halaman = document.getElementById('halaman');
-const menu = document.getElementById('menu'), burger = document.getElementById('burger');
-const tirai = document.getElementById('tirai');
+const header = document.querySelector('.bar'), burger = document.getElementById('burger');
+const menu = document.getElementById('menu');
 let bersihkan = null, urutan = 0;
 
 function bukaMenu(buka) {
-  menu.hidden = tirai.hidden = !buka;
-  document.body.style.overflow = buka ? 'hidden' : '';
+  header.classList.toggle('is-open', buka);
   burger.setAttribute('aria-expanded', buka);
 }
 
@@ -122,7 +121,9 @@ function aktifkan() {
 async function buka(url, catat) {
   const ini = ++urutan;
   bukaMenu(false);
-  halaman.classList.add('sibuk');
+  preloader.start();
+  halaman.classList.remove('page-in');
+  halaman.classList.add('page-out');
   try {
     const res = await fetch(url);
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
@@ -131,18 +132,21 @@ async function buka(url, catat) {
     if (bersihkan) bersihkan();
     if (catat) history.pushState(null, '', res.url);
     halaman.innerHTML = doc.getElementById('halaman').innerHTML;
+    halaman.classList.add('page-in');
     aktifkan();
     window.scrollTo(0, 0);
+    halaman.focus({ preventScroll: true });
   } catch (e) {
     alert('Gagal memuat. Periksa koneksi Anda.');
   } finally {
-    if (ini === urutan) halaman.classList.remove('sibuk');
+    if (ini === urutan) { halaman.classList.remove('page-out'); preloader.done(); }
   }
 }
 
-burger.onclick = () => bukaMenu(menu.hidden);
-tirai.onclick = document.getElementById('tutup').onclick = () => bukaMenu(false);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') bukaMenu(false); });
+burger.onclick = () => bukaMenu(!header.classList.contains('is-open'));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && header.classList.contains('is-open')) { bukaMenu(false); burger.focus(); }
+});
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-spa]');
   if (a && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
