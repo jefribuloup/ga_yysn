@@ -1,25 +1,44 @@
 {% extends "base.html" %}
+{% block gaya %}
+<style>
+  .panel label { font-size:14px; font-weight:600; margin-bottom:-6px; }
+  .aksi { display:flex; gap:10px; }
+  .aksi button { min-height:56px; border-radius:28px; font-weight:600; touch-action:manipulation; transition:transform .1s; }
+  .aksi .utama { flex:2; }
+  .aksi button:not(.utama) { flex:1; }
+  .aksi button:not(:disabled):active { transform:scale(.96); }
+  #status:empty { min-height:0; }
+  /* Ponsel: tombol menempel di bawah, mudah dijangkau jempol */
+  @media (max-width:599px) and (orientation:portrait) {
+    body { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
+    .layar { max-height:52dvh; }
+    .aksi { position:fixed; left:0; right:0; bottom:0; z-index:5; background:var(--card); border-top:1.5px solid var(--line);
+      padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  }
+</style>
+{% endblock %}
 {% block isi %}
-<h1>Ambil foto, simpan ke Google Drive</h1>
 <div class="isi">
-<div class="layar">
-  <video id="video" autoplay playsinline muted></video>
-  <img id="hasil" alt="Hasil foto" hidden>
-</div>
-
-<div class="panel">
-<button id="ambil" class="utama" disabled>Ambil foto</button>
-<button id="balik">Ganti kamera</button>
-<button id="ulang" hidden>Foto ulang</button>
-<select id="unit" aria-label="Unit" required>
-  <option value="">-- Pilih unit --</option>
-  {% for u in units %}<option>{{ u }}</option>{% endfor %}
-
-</select>
-<input id="nama" type="text" placeholder="Nama file, mis. 16712" required maxlength="60">
-<button id="simpan" class="utama" disabled>Simpan ke Drive</button>
-<div id="status" role="status"></div>
-</div>
+  <div class="layar">
+    <video id="video" autoplay playsinline muted></video>
+    <img id="hasil" alt="Hasil foto" hidden>
+  </div>
+  <div class="panel">
+    <label for="unit">Unit</label>
+    <select id="unit" required>
+      <option value="">-- Pilih unit --</option>
+      {% for u in units %}<option>{{ u }}</option>{% endfor %}
+    </select>
+    <label for="nama">Nama file</label>
+    <input id="nama" type="text" placeholder="mis. 16712" maxlength="60" autocomplete="off" required>
+    <div id="status" role="status"></div>
+    <div class="aksi">
+      <button id="balik" type="button">🔄 Balik</button>
+      <button id="ulang" type="button" hidden>↩ Ulang</button>
+      <button id="ambil" type="button" class="utama" disabled>📸 Ambil foto</button>
+      <button id="simpan" type="button" class="utama" disabled hidden>💾 Simpan</button>
+    </div>
+  </div>
 </div>
 {% endblock %}
 {% block skrip %}
@@ -61,7 +80,7 @@ function tampilkan(blob) {
   hasil.src = URL.createObjectURL(blob);
   hasil.hidden = false; video.hidden = true;
   $('ambil').hidden = $('balik').hidden = true;
-  $('ulang').hidden = false; $('simpan').disabled = false;
+  $('ulang').hidden = $('simpan').hidden = false; $('simpan').disabled = false;
   status.textContent = '';
   matikanKamera();
 }
@@ -70,7 +89,7 @@ function ulang() {
   foto = null;
   hasil.hidden = true; video.hidden = false;
   $('ambil').hidden = $('balik').hidden = false;
-  $('ulang').hidden = true; $('simpan').disabled = true;
+  $('ulang').hidden = $('simpan').hidden = true; $('simpan').disabled = true;
   nyalakanKamera();
 }
 
