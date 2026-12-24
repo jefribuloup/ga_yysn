@@ -40,10 +40,27 @@
   .kartu { background:var(--card); border:1.5px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; display:flex; flex-direction:column; gap:8px; overflow-wrap:anywhere; }
   .baris { display:flex; flex-wrap:wrap; gap:8px; }
   .baris > * { flex:1 1 140px; }
+  body { justify-content:flex-start; }
+  .bar { width:100%; max-width:1080px; display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; padding-bottom:10px; border-bottom:1.5px solid var(--line); }
+  .merek { color:inherit; text-decoration:none; font-weight:700; font-size:18px; }
+  .bar .bantu { width:auto; min-height:44px; }
+  dialog { width:min(90vw, 380px); border:1.5px solid var(--line); border-radius:14px; background:var(--card); color:var(--fg); }
+  dialog::backdrop { background:rgb(0 0 0 / .55); }
 </style>
+{% block gaya %}{% endblock %}
 </head>
 <body>
-{% block nav %}<nav><a href="{{ url_for('index') }}">Ambil foto</a><a href="{{ url_for('admin') }}">Admin</a></nav>{% endblock %}
+{% block nav %}
+<header class="bar">
+  <a class="merek" href="{{ url_for('index') }}"><span aria-hidden="true">📷</span> Foto Bosowa</a>
+  <button type="button" class="bantu" onclick="document.getElementById('panduan').showModal()">Panduan</button>
+</header>
+<dialog id="panduan" aria-labelledby="judul-panduan">
+  <h2 id="judul-panduan">Cara menyimpan foto</h2>
+  <ol><li>Pilih unit dan isi nama file.</li><li>Ketuk <b>Ambil foto</b>.</li><li>Periksa hasilnya, lalu ketuk <b>Simpan</b>.</li></ol>
+  <form method="dialog"><button class="utama">Mengerti</button></form>
+</dialog>
+{% endblock %}
 <main>
 {% block isi %}{% endblock %}
 </main>
