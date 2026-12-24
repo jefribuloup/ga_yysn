@@ -197,17 +197,6 @@ def daftar_tujuan(s):
 
 
 # ── Halaman foto ──────────────────────────────────────────────────────────────
-def kunci(jabatan: str) -> str:
-    """Bentuk jabatan untuk dibandingkan (abaikan huruf besar dan spasi ganda)."""
-    return " ".join(jabatan.split()).casefold()
-
-
-def cari_jabatan(s, jabatan: str):
-    """Return akun aktif pemegang jabatan; None jika tidak ada atau ganda."""
-    cocok = [u for u in baca_pengguna(s) if kunci(u["jabatan"]) == kunci(jabatan) and u["aktif"] == "1"]
-    return cocok[0] if len(cocok) == 1 else None
-
-
 def gagal(pesan: str, kode: int):
     return jsonify({"success": False, "error": pesan}), kode
 
@@ -237,22 +226,22 @@ def panduan():
 @app.route("/login", methods=["GET", "POST"])
 def masuk():
     if request.method == "POST":
-        jabatan = request.form.get("jabatan", "")
+        username = request.form.get("username", "").strip().lower()
         try:
             if not (SPREADSHEET_ID and SECRET_KEY):
                 raise RuntimeError("SPREADSHEET_ID atau SECRET_KEY belum diatur.")
-            u = cari_jabatan(siapkan_db(), jabatan)
+            u = cari_pengguna(siapkan_db(), username)
             if u and check_password_hash(u["sandi"], request.form.get("password", "")):
                 session.clear()
                 session.permanent = True
                 session["user"] = {k: u[k] for k in ("username", "nama", "jabatan", "unit")}
                 session["user"]["v"] = u["sandi"][-12:]   # berubah bila kata sandi diganti
                 return redirect(url_for("index"))
-            flash("Jabatan atau kata sandi salah.")
+            flash("Username atau kata sandi salah.")
         except Exception:
             logging.exception("Login gagal")
             flash("Login belum bisa dipakai. Hubungi admin.")
-    return render_template("masuk.html", jabatan=request.form.get("jabatan", ""))
+    return render_template("masuk.html", username=request.form.get("username", ""))
 
 
 @app.route("/logout", methods=["POST"])
@@ -505,21 +494,24 @@ def pengguna():
             aksi = f.get("aksi")
             u = next((x for x in daftar if x["username"] == f.get("id")), None)
             if aksi == "tambah":
-                u = {"username": secrets.token_hex(4), "sandi": "", "aktif": "1"}   # ID internal
+                u = {"username": "", "sandi": "", "aktif": "1"}
             elif not u:
                 raise ValueError("Akun tidak ditemukan.")
 
             if aksi in ("tambah", "simpan"):
                 nama, jabatan, unit = (f.get(k, "").strip() for k in ("nama", "jabatan", "unit"))
                 sandi_baru = f.get("password", "")
+                username = f.get("username", "").strip().lower() or u["username"] or secrets.token_hex(4)
+                if not re.fullmatch(r"[a-z0-9._-]{3,30}", username):
+                    raise ValueError("Username 3-30 karakter: huruf, angka, titik, - atau _.")
+                if any(x is not u and x["username"] == username for x in daftar):
+                    raise ValueError("Username sudah dipakai.")
                 jabatan = " ".join(jabatan.split())
                 if not nama or not jabatan or unit not in UNIT + [SEMUA]:
                     raise ValueError("Nama, jabatan, dan unit wajib diisi.")
-                if any(x is not u and kunci(x["jabatan"]) == kunci(jabatan) for x in daftar):
-                    raise ValueError("Jabatan sudah dipakai. Tambahkan nama unit agar unik.")
                 if (aksi == "tambah" or sandi_baru) and len(sandi_baru) < 8:
                     raise ValueError("Kata sandi minimal 8 karakter.")
-                u.update(nama=nama[:80], jabatan=jabatan[:80], unit=unit)
+                u.update(username=username, nama=nama[:80], jabatan=jabatan[:80], unit=unit)
                 if sandi_baru:
                     u["sandi"] = generate_password_hash(sandi_baru, method="pbkdf2:sha256")
                 if aksi == "tambah":
