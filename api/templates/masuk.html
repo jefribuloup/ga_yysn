@@ -1,129 +1,26 @@
 {% extends "base.html" %}
 {% block isi %}
-<svg class="latar" aria-hidden="true">
+<div class="latar" aria-hidden="true">
   {# Sebagian ikon dari Lucide (lisensi ISC) #}
-  <defs>
-    <symbol id="a0" viewBox="0 0 48 48" stroke-width="2"><path d="M5 17h38M8 17v22M40 17v22M26 17v13h14M31 24h4"/></symbol>
-    <symbol id="a1" viewBox="0 0 48 48" stroke-width="2"><path d="M15 6h18v18H15zM12 29h24M14 29l-2 13M34 29l2 13M24 24v5"/></symbol>
-    <symbol id="a2" viewBox="0 0 48 48" stroke-width="2"><path d="M9 39l3-10L32 9l7 7-20 20zM28 13l7 7M9 39l10-3"/></symbol>
-    <symbol id="a3" viewBox="0 0 48 48" stroke-width="2"><path d="M6 32L32 6l10 10-26 26zM13 25l4 4M19 19l6 6M25 13l4 4"/></symbol>
-    <symbol id="a4" viewBox="0 0 48 48" stroke-width="2"><path d="M12 5h17l9 9v29H12zM29 5v9h9M18 23h14M18 30h14M18 37h8"/></symbol>
-    <symbol id="a5" viewBox="0 0 48 48" stroke-width="2"><path d="M11 11h26v21H11zM5 37h38l-3-5H8z"/></symbol>
-    <symbol id="a6" viewBox="0 0 24 24" stroke-width="1"><rect width="20" height="14" x="2" y="3" rx="2" /> <line x1="8" x2="16" y1="21" y2="21" /> <line x1="12" x2="12" y1="17" y2="21" /></symbol>
-    <symbol id="a7" viewBox="0 0 24 24" stroke-width="1"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /></symbol>
-    <symbol id="a8" viewBox="0 0 24 24" stroke-width="1"><path d="M5 7 3 5" /> <path d="M9 6V3" /> <path d="m13 7 2-2" /> <circle cx="9" cy="13" r="3" /> <path d="M11.83 12H20a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h2.17" /> <path d="M16 16h2" /></symbol>
-    <symbol id="a9" viewBox="0 0 24 24" stroke-width="1"><path d="M18 17.5a2.5 2.5 0 1 1-4 2.03V12" /> <path d="M6 12H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 8h12" /> <path d="M6.6 15.572A2 2 0 1 0 10 17v-5" /></symbol>
-    <symbol id="a10" viewBox="0 0 24 24" stroke-width="1"><path d="M10.827 16.379a6.082 6.082 0 0 1-8.618-7.002l5.412 1.45a6.082 6.082 0 0 1 7.002-8.618l-1.45 5.412a6.082 6.082 0 0 1 8.618 7.002l-5.412-1.45a6.082 6.082 0 0 1-7.002 8.618l1.45-5.412Z" /> <path d="M12 12v.01" /></symbol>
-    <symbol id="a11" viewBox="0 0 24 24" stroke-width="1"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /> <circle cx="7" cy="17" r="2" /> <path d="M9 17h6" /> <circle cx="17" cy="17" r="2" /></symbol>
-    <symbol id="a12" viewBox="0 0 24 24" stroke-width="1"><circle cx="18.5" cy="17.5" r="3.5" /> <circle cx="5.5" cy="17.5" r="3.5" /> <circle cx="15" cy="5" r="1" /> <path d="M12 17.5V14l-3-3 4-3 2 3h2" /></symbol>
-    <symbol id="a13" viewBox="0 0 24 24" stroke-width="1"><path d="M8 6v6" /> <path d="M15 6v6" /> <path d="M2 12h19.6" /> <path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3" /> <circle cx="7" cy="18" r="2" /> <path d="M9 18h5" /> <circle cx="16" cy="18" r="2" /></symbol>
-    <symbol id="a14" viewBox="0 0 24 24" stroke-width="1"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /> <circle cx="12" cy="13" r="3" /></symbol>
-    <symbol id="a15" viewBox="0 0 24 24" stroke-width="1"><rect width="20" height="5" x="2" y="3" rx="1" /> <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /> <path d="M10 12h4" /></symbol>
-    <symbol id="a16" viewBox="0 0 24 24" stroke-width="1"><rect width="16" height="20" x="4" y="2" rx="2" /> <line x1="8" x2="16" y1="6" y2="6" /> <line x1="16" x2="16" y1="14" y2="18" /> <path d="M16 10h.01" /> <path d="M12 10h.01" /> <path d="M8 10h.01" /> <path d="M12 14h.01" /> <path d="M8 14h.01" /> <path d="M12 18h.01" /> <path d="M8 18h.01" /></symbol>
-    <symbol id="a17" viewBox="0 0 24 24" stroke-width="1"><path d="M10.293 2.293a1 1 0 0 1 1.414 0l2.5 2.5 5.994 1.227a1 1 0 0 1 .506 1.687l-7 7a1 1 0 0 1-1.687-.506l-1.227-5.994-2.5-2.5a1 1 0 0 1 0-1.414z" /> <path d="m14.207 4.793-3.414 3.414" /> <path d="M3 20a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /> <path d="m9.086 6.5-4.793 4.793a1 1 0 0 0-.18 1.17L7 18" /></symbol>
-    <symbol id="a18" viewBox="0 0 24 24" stroke-width="1"><path d="M2 3h20" /> <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" /> <path d="m7 21 5-5 5 5" /></symbol>
-    <symbol id="a19" viewBox="0 0 24 24" stroke-width="1"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" /></symbol>
-    <symbol id="a20" viewBox="0 0 24 24" stroke-width="1"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3" /> <path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z" /> <path d="M5 18v2" /> <path d="M19 18v2" /></symbol>
-    <symbol id="a21" viewBox="0 0 24 24" stroke-width="1"><path d="M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6Z" /> <path d="M5 10h14" /> <path d="M15 7v6" /></symbol>
-    <pattern id="doodle" width="520" height="520" patternUnits="userSpaceOnUse">
-      <use href="#a6" x="250" y="398" width="43" height="43" transform="rotate(14 271 419)"/>
-      <use href="#a8" x="131" y="379" width="39" height="39" transform="rotate(37 151 398)"/>
-      <use href="#a11" x="331" y="44" width="26" height="26" transform="rotate(-25 344 57)"/>
-      <use href="#a3" x="240" y="144" width="41" height="41" transform="rotate(14 261 165)"/>
-      <use href="#a9" x="-50" y="187" width="44" height="44" transform="rotate(3 -28 209)"/>
-      <use href="#a9" x="470" y="187" width="44" height="44" transform="rotate(3 492 209)"/>
-      <use href="#a18" x="11" y="402" width="42" height="42" transform="rotate(-6 32 423)"/>
-      <use href="#a18" x="531" y="402" width="42" height="42" transform="rotate(-6 552 423)"/>
-      <use href="#a15" x="60" y="349" width="36" height="36" transform="rotate(-12 78 367)"/>
-      <use href="#a13" x="-41" y="91" width="36" height="36" transform="rotate(27 -23 109)"/>
-      <use href="#a13" x="479" y="91" width="36" height="36" transform="rotate(27 497 109)"/>
-      <use href="#a14" x="443" y="316" width="32" height="32" transform="rotate(5 459 332)"/>
-      <use href="#a19" x="25" y="-49" width="35" height="35" transform="rotate(-36 43 -31)"/>
-      <use href="#a19" x="25" y="471" width="35" height="35" transform="rotate(-36 43 489)"/>
-      <use href="#a0" x="410" y="465" width="26" height="26" transform="rotate(36 423 478)"/>
-      <use href="#a5" x="174" y="7" width="40" height="40" transform="rotate(-15 194 27)"/>
-      <use href="#a5" x="174" y="527" width="40" height="40" transform="rotate(-15 194 547)"/>
-      <use href="#a4" x="272" y="-40" width="35" height="35" transform="rotate(-14 290 -22)"/>
-      <use href="#a4" x="272" y="480" width="35" height="35" transform="rotate(-14 290 498)"/>
-      <use href="#a17" x="167" y="119" width="40" height="40" transform="rotate(-43 187 139)"/>
-      <use href="#a7" x="82" y="296" width="36" height="36" transform="rotate(-19 100 314)"/>
-      <use href="#a12" x="269" y="48" width="38" height="38" transform="rotate(-23 288 67)"/>
-      <use href="#a10" x="365" y="147" width="27" height="27" transform="rotate(27 379 161)"/>
-      <use href="#a20" x="-20" y="460" width="26" height="26" transform="rotate(13 -7 473)"/>
-      <use href="#a20" x="500" y="460" width="26" height="26" transform="rotate(13 513 473)"/>
-      <use href="#a1" x="277" y="340" width="33" height="33" transform="rotate(16 293 357)"/>
-      <use href="#a2" x="64" y="43" width="30" height="30" transform="rotate(-44 78 57)"/>
-      <use href="#a21" x="418" y="259" width="40" height="40" transform="rotate(-41 438 279)"/>
-      <use href="#a16" x="465" y="408" width="27" height="27" transform="rotate(42 478 422)"/>
-      <use href="#a12" x="-58" y="28" width="40" height="40" transform="rotate(9 -39 48)"/>
-      <use href="#a12" x="462" y="28" width="40" height="40" transform="rotate(9 481 48)"/>
-      <use href="#a6" x="65" y="134" width="39" height="39" transform="rotate(3 85 154)"/>
-      <use href="#a15" x="271" y="251" width="34" height="34" transform="rotate(-36 288 268)"/>
-      <use href="#a21" x="204" y="449" width="32" height="32" transform="rotate(-44 220 465)"/>
-      <use href="#a9" x="381" y="217" width="34" height="34" transform="rotate(-28 398 234)"/>
-      <use href="#a16" x="-6" y="259" width="40" height="40" transform="rotate(36 14 279)"/>
-      <use href="#a16" x="514" y="259" width="40" height="40" transform="rotate(36 534 279)"/>
-      <use href="#a3" x="122" y="163" width="36" height="36" transform="rotate(2 140 181)"/>
-      <use href="#a13" x="381" y="419" width="27" height="27" transform="rotate(15 394 432)"/>
-      <use href="#a14" x="159" y="265" width="30" height="30" transform="rotate(-23 174 280)"/>
-      <use href="#a4" x="85" y="-10" width="28" height="28" transform="rotate(9 99 4)"/>
-      <use href="#a4" x="85" y="510" width="28" height="28" transform="rotate(9 99 524)"/>
-      <use href="#a10" x="90" y="431" width="41" height="41" transform="rotate(-35 111 451)"/>
-      <use href="#a8" x="312" y="180" width="34" height="34" transform="rotate(-13 329 197)"/>
-      <use href="#a17" x="230" y="88" width="31" height="31" transform="rotate(32 246 103)"/>
-      <use href="#a2" x="2" y="48" width="34" height="34" transform="rotate(35 19 65)"/>
-      <use href="#a2" x="522" y="48" width="34" height="34" transform="rotate(35 539 65)"/>
-      <use href="#a18" x="383" y="40" width="33" height="33" transform="rotate(7 399 56)"/>
-      <use href="#a7" x="145" y="319" width="31" height="31" transform="rotate(41 161 335)"/>
-      <use href="#a1" x="358" y="288" width="38" height="38" transform="rotate(-13 377 307)"/>
-      <use href="#a19" x="200" y="381" width="31" height="31" transform="rotate(38 215 397)"/>
-      <use href="#a5" x="107" y="244" width="33" height="33" transform="rotate(-19 124 261)"/>
-      <use href="#a11" x="397" y="96" width="28" height="28" transform="rotate(11 411 110)"/>
-      <use href="#a0" x="361" y="464" width="26" height="26" transform="rotate(-36 374 477)"/>
-      <use href="#a20" x="122" y="66" width="35" height="35" transform="rotate(41 139 84)"/>
-      <use href="#a11" x="228" y="290" width="36" height="36" transform="rotate(30 246 307)"/>
-      <use href="#a15" x="311" y="90" width="37" height="37" transform="rotate(-44 330 108)"/>
-      <use href="#a19" x="144" y="-34" width="31" height="31" transform="rotate(5 159 -18)"/>
-      <use href="#a19" x="144" y="486" width="31" height="31" transform="rotate(5 159 502)"/>
-      <use href="#a14" x="342" y="364" width="27" height="27" transform="rotate(-44 355 378)"/>
-      <use href="#a18" x="269" y="204" width="26" height="26" transform="rotate(-24 282 217)"/>
-      <use href="#a10" x="-13" y="362" width="28" height="28" transform="rotate(-38 1 376)"/>
-      <use href="#a10" x="507" y="362" width="28" height="28" transform="rotate(-38 521 376)"/>
-      <use href="#a20" x="200" y="195" width="28" height="28" transform="rotate(-29 214 209)"/>
-      <use href="#a4" x="419" y="-2" width="28" height="28" transform="rotate(-43 433 12)"/>
-      <use href="#a4" x="419" y="518" width="28" height="28" transform="rotate(-43 433 532)"/>
-      <use href="#a9" x="81" y="195" width="28" height="28" transform="rotate(22 95 208)"/>
-      <use href="#a3" x="424" y="162" width="30" height="30" transform="rotate(-9 439 177)"/>
-      <use href="#a17" x="15" y="145" width="28" height="28" transform="rotate(11 29 159)"/>
-      <use href="#a1" x="394" y="342" width="29" height="29" transform="rotate(24 408 356)"/>
-      <use href="#a8" x="320" y="-11" width="32" height="32" transform="rotate(-6 336 5)"/>
-      <use href="#a8" x="320" y="509" width="32" height="32" transform="rotate(-6 336 525)"/>
-      <use href="#a6" x="-12" y="-3" width="28" height="28" transform="rotate(43 1 11)"/>
-      <use href="#a6" x="-12" y="517" width="28" height="28" transform="rotate(43 1 531)"/>
-      <use href="#a6" x="508" y="-3" width="28" height="28" transform="rotate(43 521 11)"/>
-      <use href="#a6" x="508" y="517" width="28" height="28" transform="rotate(43 521 531)"/>
-      <use href="#a0" x="333" y="243" width="31" height="31" transform="rotate(-12 349 259)"/>
-      <use href="#a13" x="321" y="411" width="37" height="37" transform="rotate(16 340 429)"/>
-      <use href="#a5" x="43" y="88" width="27" height="27" transform="rotate(-23 57 102)"/>
-      <use href="#a7" x="152" y="211" width="27" height="27" transform="rotate(-24 166 225)"/>
-      <use href="#a21" x="237" y="6" width="31" height="31" transform="rotate(-41 253 22)"/>
-      <use href="#a21" x="237" y="526" width="31" height="31" transform="rotate(-41 253 542)"/>
-      <use href="#a2" x="25" y="209" width="26" height="26" transform="rotate(-21 38 222)"/>
-      <use href="#a12" x="13" y="318" width="28" height="28" transform="rotate(20 27 332)"/>
-      <use href="#a12" x="533" y="318" width="28" height="28" transform="rotate(20 547 332)"/>
-      <use href="#a16" x="417" y="384" width="28" height="28" transform="rotate(-27 431 398)"/>
-      <use href="#a7" x="184" y="71" width="27" height="27" transform="rotate(-21 198 85)"/>
-      <use href="#a12" x="304" y="297" width="26" height="26" transform="rotate(31 317 310)"/>
-      <use href="#a3" x="221" y="237" width="26" height="26" transform="rotate(40 234 250)"/>
-      <use href="#a15" x="37" y="5" width="27" height="27" transform="rotate(1 51 18)"/>
-      <use href="#a15" x="37" y="525" width="27" height="27" transform="rotate(1 51 538)"/>
-      <use href="#a1" x="459" y="-31" width="33" height="33" transform="rotate(11 475 -15)"/>
-      <use href="#a1" x="459" y="489" width="33" height="33" transform="rotate(11 475 505)"/>
-      <use href="#a17" x="52" y="244" width="26" height="26" transform="rotate(-14 65 258)"/>
-    </pattern>
-  </defs>
-  <rect width="100%" height="100%" fill="url(#doodle)"/>
-</svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M5 17h38M8 17v22M40 17v22M26 17v13h14M31 24h4"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M15 6h18v18H15zM12 29h24M14 29l-2 13M34 29l2 13M24 24v5"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M9 39l3-10L32 9l7 7-20 20zM28 13l7 7M9 39l10-3"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M6 32L32 6l10 10-26 26zM13 25l4 4M19 19l6 6M25 13l4 4"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M12 5h17l9 9v29H12zM29 5v9h9M18 23h14M18 30h14M18 37h8"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M11 11h26v21H11zM5 37h38l-3-5H8z"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M15 6h18v18H15zM12 29h24M14 29l-2 13M34 29l2 13M24 24v5"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M12 5h17l9 9v29H12zM29 5v9h9M18 23h14M18 30h14M18 37h8"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M5 17h38M8 17v22M40 17v22M26 17v13h14M31 24h4"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M9 39l3-10L32 9l7 7-20 20zM28 13l7 7M9 39l10-3"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M11 11h26v21H11zM5 37h38l-3-5H8z"/></svg>
+  <svg viewBox="0 0 48 48" stroke-width="2"><path d="M6 32L32 6l10 10-26 26zM13 25l4 4M19 19l6 6M25 13l4 4"/></svg>
+  <svg viewBox="0 0 24 24" stroke-width="1"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /></svg>
+  <svg viewBox="0 0 24 24" stroke-width="1"><rect width="20" height="14" x="2" y="3" rx="2" /> <line x1="8" x2="16" y1="21" y2="21" /> <line x1="12" x2="12" y1="17" y2="21" /></svg>
+  <svg viewBox="0 0 24 24" stroke-width="1"><path d="M5 7 3 5" /> <path d="M9 6V3" /> <path d="m13 7 2-2" /> <circle cx="9" cy="13" r="3" /> <path d="M11.83 12H20a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h2.17" /> <path d="M16 16h2" /></svg>
+  <svg viewBox="0 0 24 24" stroke-width="1"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /> <circle cx="12" cy="13" r="3" /></svg>
+  <svg viewBox="0 0 24 24" stroke-width="1"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /> <circle cx="7" cy="17" r="2" /> <path d="M9 17h6" /> <circle cx="17" cy="17" r="2" /></svg>
+  <svg viewBox="0 0 24 24" stroke-width="1"><rect width="16" height="20" x="4" y="2" rx="2" /> <line x1="8" x2="16" y1="6" y2="6" /> <line x1="16" x2="16" y1="14" y2="18" /> <path d="M16 10h.01" /> <path d="M12 10h.01" /> <path d="M8 10h.01" /> <path d="M12 14h.01" /> <path d="M8 14h.01" /> <path d="M12 18h.01" /> <path d="M8 18h.01" /></svg>
+</div>
 <div class="masuk">
   <h1>Masuk</h1>
   <p class="lead">Gunakan akun dari admin.</p>
