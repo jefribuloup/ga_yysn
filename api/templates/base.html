@@ -60,6 +60,28 @@
   #menu a[aria-current="page"] { background:rgb(23 138 118 / .18); font-weight:700; }
   #menu form { margin-top:auto; }
   #halaman.sibuk { opacity:.5; pointer-events:none; }
+  /* ── Lebar per perangkat (aturan terakhir) ── */
+  main { max-width:420px; }                      /* form login dan panduan */
+  main:has(.isi) { max-width:480px; }            /* halaman foto */
+  main:has(#konten) { max-width:480px; }         /* halaman admin */
+  main > form.panel { background:var(--card); border:1.5px solid var(--line); border-radius:14px; padding:20px; }
+  @media (min-width:600px) {                     /* tablet */
+    main:has(.isi) { max-width:600px; }
+    main:has(#konten) { max-width:720px; }
+    #konten { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; align-items:start; }
+    #konten > * { margin:0; }
+    #konten > h1, #konten > p, #konten > [role="alert"] { grid-column:1 / -1; }
+  }
+  @media (min-width:600px) and (orientation:landscape), (min-width:1024px) {
+    main:has(.isi) { max-width:920px; }
+    main:has(.isi) .isi { grid-template-columns:minmax(0, 1fr) 260px; }
+  }
+  @media (min-width:1024px) {                    /* laptop dan desktop */
+    main:has(#konten) { max-width:960px; }
+    #konten { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+    .bar-isi, .nav-admin { max-width:920px; }
+    input, select, button { min-height:44px; }
+  }
 </style>
 {% block gaya %}{% endblock %}
 </head>
