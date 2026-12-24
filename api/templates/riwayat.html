@@ -1,7 +1,7 @@
 {% extends "admin_base.html" %}
 {% block konten %}
 <h1>Unggahan terakhir</h1>
-{% for p in get_flashed_messages() %}<div class="kartu" role="alert">{{ p }}</div>{% endfor %}
+{% for k, p in get_flashed_messages(with_categories=true) %}<div class="kartu" role="alert" {% if k == 'error' %}data-error{% endif %}>{{ p }}</div>{% endfor %}
 {% for u in riwayat %}
 <div class="kartu"><strong>{{ u[2] }}</strong><span>{{ u[1] }}, {{ u[0] }}</span><span>{{ u[3] }}</span><span>Oleh: {{ u[4] or "-" }}</span></div>
 {% else %}
