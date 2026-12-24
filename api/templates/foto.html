@@ -1,24 +1,4 @@
 {% extends "base.html" %}
-{% block gaya %}
-<style>
-  .pilih-unit:not([hidden]) { display:flex; flex-direction:column; gap:4px; }
-  .panel label { font-size:14px; font-weight:600; margin-bottom:-4px; }
-  .aksi { display:flex; gap:10px; }
-  .aksi button { min-height:56px; border-radius:28px; font-weight:600; touch-action:manipulation; transition:transform .1s; }
-  .aksi .utama { flex:2; }
-  .aksi button:not(.utama) { flex:1; }
-  .aksi button:not(:disabled):active { transform:scale(.96); }
-  #status:empty { min-height:0; }
-  /* Ponsel: tombol menempel di bawah, mudah dijangkau jempol */
-  @media (max-width:599px) and (orientation:portrait) {
-    body { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
-    .layar { aspect-ratio:auto; max-height:none; min-height:280px; height:calc(100dvh - 275px); }
-    .isi:has(.pilih-unit:not([hidden])) .layar { height:calc(100dvh - 355px); }
-    .aksi { position:fixed; left:0; right:0; bottom:0; z-index:5; background:var(--card); border-top:1.5px solid var(--line);
-      padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
-  }
-</style>
-{% endblock %}
 {% block isi %}
 <div class="isi" data-csrf="{{ csrf }}">
   <div class="layar">
