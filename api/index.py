@@ -162,6 +162,12 @@ def folder_unit(s, induk: str, unit: str) -> str:
 def siapkan_tujuan(token: str, induk: str, unit: str):
     """Return (sesi, ID folder unit) untuk satu akun."""
     s = sesi(token)
+    if induk:
+        # Folder di Sampah tetap menerima unggahan, jadi harus ditolak di sini
+        info = cek(s.get(f"{DRIVE}/files/{induk}", params={
+            "fields": "trashed", "supportsAllDrives": "true"}, timeout=30), "Drive folder tujuan")
+        if info.get("trashed"):
+            raise RuntimeError(f"Folder tujuan {induk} ada di Sampah.")
     return s, folder_unit(s, induk or "root", unit)
 
 
@@ -180,10 +186,13 @@ def unggah(s, folder: str, nama_file: str, data: bytes):
         f"--{batas}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
         f"{json.dumps(meta)}\r\n--{batas}\r\nContent-Type: image/jpeg\r\n\r\n"
     ).encode() + data + f"\r\n--{batas}--".encode()
-    cek(s.post("https://www.googleapis.com/upload/drive/v3/files"
-               "?uploadType=multipart&fields=id&supportsAllDrives=true",
+    hasil = cek(s.post("https://www.googleapis.com/upload/drive/v3/files"
+               "?uploadType=multipart&fields=id,trashed,size&supportsAllDrives=true",
                data=body, headers={"Content-Type": f"multipart/related; boundary={batas}"},
                timeout=60), "Drive unggah")
+    # Sukses hanya bila file utuh dan tidak berada di Sampah
+    if hasil.get("trashed") or int(hasil.get("size", 0)) != len(data):
+        raise RuntimeError(f"Drive unggah tidak valid: {hasil}")
 
 
 def daftar_tujuan(s):
@@ -192,7 +201,9 @@ def daftar_tujuan(s):
     akun.sort(key=lambda a: a["peran"] != "utama")
     if not akun:
         return [("akun env", lambda: GOOGLE_REFRESH_TOKEN, DRIVE_FOLDER_ID)]
-    return [(a["email"], lambda t=a["token"]: sandi().decrypt(t.encode()).decode(), a["folder_id"])
+    # Akun utama tanpa ID folder memakai DRIVE_FOLDER_ID (bila diisi), bukan langsung My Drive
+    return [(a["email"], lambda t=a["token"]: sandi().decrypt(t.encode()).decode(),
+             a["folder_id"] or (DRIVE_FOLDER_ID if a["peran"] == "utama" else ""))
             for a in akun]
 
 
@@ -301,7 +312,7 @@ def upload():
         try:
             unggah(drive, fid, nama_file, data)
             sukses += 1
-            hasil.append(f"{email}: OK")
+            hasil.append(f"{email}: OK https://drive.google.com/drive/folders/{fid}")
         except Exception:
             logging.exception("Unggah gagal ke %s", email)
             hasil.append(f"{email}: GAGAL")
@@ -422,9 +433,10 @@ def ubah_akun(id):
                     raise ValueError("Tempel ID folder saja, bukan URL.")
                 s = sesi(sandi().decrypt(a["token"].encode()).decode())
                 info = cek(s.get(f"{DRIVE}/files/{folder}", params={
-                    "fields": "mimeType,capabilities(canAddChildren)",
+                    "fields": "mimeType,trashed,capabilities(canAddChildren)",
                     "supportsAllDrives": "true"}, timeout=30), "Folder")
                 if (info["mimeType"] != "application/vnd.google-apps.folder"
+                        or info.get("trashed")
                         or not info["capabilities"]["canAddChildren"]):
                     raise ValueError("ID itu bukan folder yang bisa diisi akun ini.")
             a["folder_id"] = folder
