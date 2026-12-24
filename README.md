@@ -1,35 +1,35 @@
 # Foto ke Drive
 
-Aplikasi web (Flask, Vercel) untuk mengambil foto lalu menyimpannya ke Google Drive pribadi.
+Aplikasi web (Flask + Jinja2, Vercel) untuk mengambil foto lalu menyimpannya ke Google Drive: satu akun utama dan akun backup.
 
 ## Fitur
 
-- Ambil foto langsung dari kamera (depan/belakang)
-- Foto diperkecil otomatis (maks. 1920 px, JPEG, maks. 4 MB)
-- File di Drive tetap privat
-- Pilihan unit; foto masuk ke subfolder sesuai unit (dibuat otomatis)
-- Nama file: `YYYYMMDD-HHMMSS-nama.jpg` (waktu WITA)
+- Ambil foto dari kamera, diperkecil otomatis (maks. 1920 px, JPEG)
+- Subfolder per unit di setiap akun
+- Foto disalin ke semua akun aktif (utama dan backup)
+- Halaman admin `/admin`: hubungkan akun, atur ID folder, riwayat unggahan
+- Database: Google Spreadsheet (token akun terenkripsi)
 
 ## Struktur
 
 ```
 .
-├── api/index.py       # Backend dan halaman web
+├── api/
+│   ├── index.py
+│   └── templates/  base.html, foto.html, login.html, admin.html
 ├── requirements.txt
 ├── vercel.json
 └── README.md
 ```
 
-## Persiapan Google
+## Persiapan Google Cloud
 
-1. Buka [Google Cloud Console](https://console.cloud.google.com/), buat atau pilih project.
-2. Aktifkan **Google Drive API**.
-3. Atur **OAuth consent screen**, lalu ubah statusnya ke **In production**. Pada status *Testing*, refresh token kedaluwarsa dalam 7 hari.
-4. Buat **OAuth Client ID** tipe *Web application* dengan redirect URI `https://developers.google.com/oauthplayground`.
-5. Buka [OAuth Playground](https://developers.google.com/oauthplayground):
-   - Klik ikon roda gigi, centang **Use your own OAuth credentials**, isi Client ID dan Client Secret.
-   - Masukkan scope `https://www.googleapis.com/auth/drive`, klik **Authorize APIs**, login dengan akun tujuan.
-   - Klik **Exchange authorization code for tokens**, salin **refresh token**.
+1. Aktifkan **Google Drive API** dan **Google Sheets API**.
+2. **Google Auth Platform > Audience**: status **In production**.
+3. Pada OAuth Client ID (Web application), tambahkan redirect URI:
+   `https://NAMA-PROJECT.vercel.app/oauth2/callback`
+   (lokal: `http://localhost:5000/oauth2/callback`)
+4. Buat spreadsheet kosong di akun pemilik `GOOGLE_REFRESH_TOKEN`. ID-nya ada di URL: `/spreadsheets/d/<ID>/edit`.
 
 ## Environment Variables
 
@@ -37,35 +37,20 @@ Aplikasi web (Flask, Vercel) untuk mengambil foto lalu menyimpannya ke Google Dr
 |---|---|---|
 | `GOOGLE_CLIENT_ID` | Ya | Client ID OAuth |
 | `GOOGLE_CLIENT_SECRET` | Ya | Client Secret OAuth |
-| `GOOGLE_REFRESH_TOKEN` | Ya | Dari OAuth Playground |
-| `DRIVE_FOLDER_ID` | Tidak | ID folder dari URL `drive.google.com/drive/folders/<ID>`. Jika kosong, file masuk ke My Drive |
+| `GOOGLE_REFRESH_TOKEN` | Ya | Token pemilik spreadsheet |
+| `SPREADSHEET_ID` | Ya | ID spreadsheet database |
+| `ADMIN_PASSWORD` | Ya | Kata sandi admin, panjang dan acak |
+| `SECRET_KEY` | Ya | Teks acak minimal 32 karakter. Jika diganti, semua akun harus dihubungkan ulang |
+| `DRIVE_FOLDER_ID` | Tidak | Folder cadangan bila belum ada akun di admin |
 
-## Deploy ke Vercel
+## Pemakaian
 
-1. Push semua file ke repo GitHub.
-2. Di Vercel, pilih **Add New > Project**, lalu impor repo.
-3. Isi Environment Variables.
-4. Klik **Deploy**. Jika variabel diubah setelahnya, lakukan **Redeploy**.
-
-## Menjalankan Lokal
-
-```bash
-pip install -r requirements.txt
-# set Environment Variables di terminal
-python api/index.py
-```
-
-Buka `http://localhost:5000`. Kamera langsung hanya berjalan di HTTPS atau `localhost`.
-
-## Pemecahan Masalah
-
-| Gejala | Solusi |
-|---|---|
-| Environment Variables belum lengkap | Isi semua variabel wajib, lalu redeploy |
-| Unggah ke Drive gagal | Cek log Vercel: `invalid_grant` berarti buat ulang refresh token; `404` berarti cek `DRIVE_FOLDER_ID` |
-| Kamera tidak terbuka | Izinkan akses kamera di browser, lalu muat ulang |
+1. Redeploy, lalu buka `/admin`.
+2. Klik **Hubungkan akun Google**. Akun pertama menjadi **utama**, berikutnya **backup**.
+3. Isi **ID folder** tiap akun, klik **Simpan folder**.
 
 ## Catatan Keamanan
 
-- Jangan commit Client Secret atau refresh token ke repo.
-- Aplikasi tanpa PIN: siapa pun yang tahu URL-nya bisa mengunggah ke Drive Anda.
+- Jangan bagikan spreadsheet database ke orang lain.
+- Halaman foto tanpa PIN: siapa pun yang tahu URL-nya bisa mengunggah.
+- Belum ada pembatasan percobaan login admin.
