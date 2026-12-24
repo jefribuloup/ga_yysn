@@ -1,4 +1,4 @@
-// Tema, bayangan header, preloader + progress bar (pola dari Lontaras)
+// Tema, bayangan header, preloader + progress bar
 (function () {
   const root = document.documentElement;
   const overlay = document.getElementById('preloader');
