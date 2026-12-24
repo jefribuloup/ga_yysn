@@ -197,6 +197,17 @@ def daftar_tujuan(s):
 
 
 # ── Halaman foto ──────────────────────────────────────────────────────────────
+def kunci(jabatan: str) -> str:
+    """Bentuk jabatan untuk dibandingkan (abaikan huruf besar dan spasi ganda)."""
+    return " ".join(jabatan.split()).casefold()
+
+
+def cari_jabatan(s, jabatan: str):
+    """Return akun aktif pemegang jabatan; None jika tidak ada atau ganda."""
+    cocok = [u for u in baca_pengguna(s) if kunci(u["jabatan"]) == kunci(jabatan) and u["aktif"] == "1"]
+    return cocok[0] if len(cocok) == 1 else None
+
+
 def gagal(pesan: str, kode: int):
     return jsonify({"success": False, "error": pesan}), kode
 
@@ -226,17 +237,18 @@ def panduan():
 @app.route("/login", methods=["GET", "POST"])
 def masuk():
     if request.method == "POST":
-        nama = request.form.get("username", "").strip().lower()
+        jabatan = request.form.get("jabatan", "")
         try:
             if not (SPREADSHEET_ID and SECRET_KEY):
                 raise RuntimeError("SPREADSHEET_ID atau SECRET_KEY belum diatur.")
-            u = cari_pengguna(siapkan_db(), nama)
+            u = cari_jabatan(siapkan_db(), jabatan)
             if u and check_password_hash(u["sandi"], request.form.get("password", "")):
                 session.clear()
                 session.permanent = True
                 session["user"] = {k: u[k] for k in ("username", "nama", "jabatan", "unit")}
+                session["user"]["v"] = u["sandi"][-12:]   # berubah bila kata sandi diganti
                 return redirect(url_for("index"))
-            flash("Username atau kata sandi salah.")
+            flash("Jabatan atau kata sandi salah.")
         except Exception:
             logging.exception("Login gagal")
             flash("Login belum bisa dipakai. Hubungi admin.")
@@ -276,7 +288,7 @@ def upload():
     try:
         db = siapkan_db()
         u = cari_pengguna(db, login["username"])
-        if not u or u["unit"] != login["unit"]:
+        if not u or u["unit"] != login["unit"] or u["sandi"][-12:] != login.get("v"):
             session.clear()
             return gagal("Akun berubah atau dinonaktifkan. Login lagi.", 401)
         tujuan = daftar_tujuan(db)
@@ -307,7 +319,7 @@ def upload():
 
     if db:
         try:
-            catat(db, [f"{waktu:%Y-%m-%d %H:%M:%S}", unit, nama_file, "; ".join(hasil), login["username"]])
+            catat(db, [f"{waktu:%Y-%m-%d %H:%M:%S}", unit, nama_file, "; ".join(hasil), f'{u["jabatan"]} ({u["nama"]})'])
         except Exception:
             logging.exception("Gagal mencatat riwayat")
 
@@ -491,22 +503,20 @@ def pengguna():
         if request.method == "POST":
             f = request.form
             aksi = f.get("aksi")
-            username = f.get("username", "").strip().lower()
-            u = next((x for x in daftar if x["username"] == username), None)
+            u = next((x for x in daftar if x["username"] == f.get("id")), None)
             if aksi == "tambah":
-                if not re.fullmatch(r"[a-z0-9._-]{3,30}", username):
-                    raise ValueError("Username 3-30 karakter: huruf kecil, angka, titik, - atau _.")
-                if u:
-                    raise ValueError("Username sudah dipakai.")
-                u = {"username": username, "sandi": "", "aktif": "1"}
+                u = {"username": secrets.token_hex(4), "sandi": "", "aktif": "1"}   # ID internal
             elif not u:
-                raise ValueError("Pengguna tidak ditemukan.")
+                raise ValueError("Akun tidak ditemukan.")
 
             if aksi in ("tambah", "simpan"):
                 nama, jabatan, unit = (f.get(k, "").strip() for k in ("nama", "jabatan", "unit"))
                 sandi_baru = f.get("password", "")
+                jabatan = " ".join(jabatan.split())
                 if not nama or not jabatan or unit not in UNIT + [SEMUA]:
                     raise ValueError("Nama, jabatan, dan unit wajib diisi.")
+                if any(x is not u and kunci(x["jabatan"]) == kunci(jabatan) for x in daftar):
+                    raise ValueError("Jabatan sudah dipakai. Tambahkan nama unit agar unik.")
                 if (aksi == "tambah" or sandi_baru) and len(sandi_baru) < 8:
                     raise ValueError("Kata sandi minimal 8 karakter.")
                 u.update(nama=nama[:80], jabatan=jabatan[:80], unit=unit)
