@@ -16,7 +16,7 @@
   {% for u in units %}<option>{{ u }}</option>{% endfor %}
 
 </select>
-<input id="nama" type="text" placeholder="Nama file (opsional)" maxlength="60">
+<input id="nama" type="text" placeholder="Nama file, mis. 16712" required maxlength="60">
 <button id="simpan" class="utama" disabled>Simpan ke Drive</button>
 <div id="status" role="status"></div>
 </div>
@@ -83,6 +83,11 @@ $('simpan').onclick = async () => {
   if (!$('unit').value) {
     status.textContent = 'Pilih unit terlebih dahulu.';
     $('unit').focus();
+    return;
+  }
+  if (!$('nama').value.trim()) {
+    status.textContent = 'Isi nama file terlebih dahulu.';
+    $('nama').focus();
     return;
   }
   const tombol = ['simpan', 'ulang'].map($);
