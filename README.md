@@ -4,10 +4,9 @@ Aplikasi web (Flask, Vercel) untuk mengambil foto lalu menyimpannya ke Google Dr
 
 ## Fitur
 
-- Ambil foto langsung dari kamera (depan/belakang) atau pilih dari galeri
+- Ambil foto langsung dari kamera (depan/belakang)
 - Foto diperkecil otomatis (maks. 1920 px, JPEG, maks. 4 MB)
 - File di Drive tetap privat
-- Unggah dilindungi PIN
 - Nama file: `YYYYMMDD-HHMMSS-nama.jpg` (waktu WITA)
 
 ## Struktur
@@ -38,7 +37,6 @@ Aplikasi web (Flask, Vercel) untuk mengambil foto lalu menyimpannya ke Google Dr
 | `GOOGLE_CLIENT_ID` | Ya | Client ID OAuth |
 | `GOOGLE_CLIENT_SECRET` | Ya | Client Secret OAuth |
 | `GOOGLE_REFRESH_TOKEN` | Ya | Dari OAuth Playground |
-| `UPLOAD_PIN` | Ya | PIN unggah, buat yang panjang |
 | `DRIVE_FOLDER_ID` | Tidak | ID folder dari URL `drive.google.com/drive/folders/<ID>`. Jika kosong, file masuk ke My Drive |
 
 ## Deploy ke Vercel
@@ -63,11 +61,10 @@ Buka `http://localhost:5000`. Kamera langsung hanya berjalan di HTTPS atau `loca
 | Gejala | Solusi |
 |---|---|
 | Environment Variables belum lengkap | Isi semua variabel wajib, lalu redeploy |
-| PIN salah | Samakan dengan `UPLOAD_PIN` |
 | Unggah ke Drive gagal | Cek log Vercel: `invalid_grant` berarti buat ulang refresh token; `404` berarti cek `DRIVE_FOLDER_ID` |
-| Kamera tidak terbuka | Izinkan akses kamera di browser, atau pakai tombol galeri / kamera HP |
+| Kamera tidak terbuka | Izinkan akses kamera di browser, lalu muat ulang |
 
 ## Catatan Keamanan
 
-- Jangan commit Client Secret, refresh token, atau PIN ke repo.
-- Belum ada pembatasan percobaan PIN, jadi gunakan PIN panjang dan acak.
+- Jangan commit Client Secret atau refresh token ke repo.
+- Aplikasi tanpa PIN: siapa pun yang tahu URL-nya bisa mengunggah ke Drive Anda.
