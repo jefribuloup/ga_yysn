@@ -1,0 +1,10 @@
+{% extends "admin_base.html" %}
+{% block konten %}
+<h1>Unggahan terakhir</h1>
+{% for p in get_flashed_messages() %}<div class="kartu" role="alert">{{ p }}</div>{% endfor %}
+{% for u in riwayat %}
+<div class="kartu"><strong>{{ u[2] }}</strong><span>{{ u[1] }}, {{ u[0] }}</span><span>{{ u[3] }}</span></div>
+{% else %}
+<p>Belum ada unggahan.</p>
+{% endfor %}
+{% endblock %}
