@@ -5,6 +5,20 @@ function pasangFoto() {
   const video = $('video'), hasil = $('hasil'), status = $('status');
   let stream = null, arah = 'environment', foto = null, hidup = true;
 
+  const isi = document.querySelector('.isi');
+  function laci(buka) {
+    isi.classList.toggle('laci-buka', buka);
+    $('laci').setAttribute('aria-expanded', buka);
+  }
+  function layarPenuh(on) {
+    isi.classList.toggle('penuh', on);
+    laci(false);
+    $(on ? 'batal-penuh' : 'penuh').focus();
+  }
+  $('penuh').onclick = () => layarPenuh(true);
+  $('batal-penuh').onclick = () => layarPenuh(false);
+  $('laci').onclick = () => laci(!isi.classList.contains('laci-buka'));
+
   function matikanKamera() {
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null;
@@ -42,6 +56,7 @@ function pasangFoto() {
     $('ulang').hidden = $('simpan').hidden = false; $('simpan').disabled = false;
     status.textContent = '';
     matikanKamera();
+    if (isi.classList.contains('penuh')) laci(true);   // tombol Simpan langsung terlihat
   }
 
   function ulang() {
@@ -169,6 +184,7 @@ document.addEventListener('submit', async e => {
 });
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.querySelector('.isi.penuh')) return document.getElementById('batal-penuh').click();
   if (e.key === 'Escape' && header.classList.contains('is-open')) { bukaMenu(false); document.getElementById('burger').focus(); }
 });
 document.addEventListener('click', e => {
